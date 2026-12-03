@@ -68,6 +68,20 @@ if [[ -f "$settings" && ! -L "$settings" ]]; then
 fi
 ln -sfn "$script_dir/zebar/settings.json" "$settings"
 
+# glazewm-helper runs glazewm-tap-check to restart GlazeWM when macOS disables
+# its keyboard tap. Compiled rather than stowed: it's a binary. swiftc comes
+# with the Command Line Tools, which Homebrew needs.
+tap_check="$HOME/.local/bin/glazewm-tap-check"
+if [[ ! -x "$tap_check" || glazewm-tap-check.swift -nt "$tap_check" ]]; then
+  if xcrun --find swiftc >/dev/null 2>&1; then
+    mkdir -p "$(dirname "$tap_check")"
+    xcrun swiftc -O -o "$tap_check" glazewm-tap-check.swift
+    echo "# Compiled $tap_check"
+  else
+    echo "# swiftc not found (xcode-select --install); glazewm-helper won't restart GlazeWM when macOS disables its keyboard tap"
+  fi
+fi
+
 # Removes the LaunchAgents and scripts of an earlier version of this module.
 for old in glazewm-karabiner-sync glazewm-wake; do
   old_plist="$HOME/Library/LaunchAgents/com.github.gelio.$old.plist"

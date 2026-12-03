@@ -15,6 +15,11 @@
 #   that drops out and reconnects isn't a display wakeup to sleepwatcher.
 # - Rewrites the variable about once a minute, because Karabiner keeps it only
 #   in memory: restarting Karabiner's core service (an update, say) unsets it.
+# - Restarts GlazeWM when macOS has disabled its keyboard event tap, which it
+#   does to a tap that responds too slowly. GlazeWM 3.10.1 never turns it back
+#   on, so its keys would stay dead, and Karabiner's rule would send them to
+#   the focused app instead (glzr-io/glazewm#1479). Remove this once a GlazeWM
+#   release re-enables its own taps.
 #
 # The LaunchAgent sends both output streams to
 # ~/Library/Logs/com.github.gelio.glazewm-helper.log. The helper logs what it
@@ -77,6 +82,77 @@ set_variable() {
 
 app_running() {
   pgrep -f "^$app" >/dev/null
+}
+
+# Compiled by install.sh from glazewm-tap-check.swift.
+tap_check="$HOME/.local/bin/glazewm-tap-check"
+# Consecutive checks that found the keyboard tap disabled. Waiting for a
+# second one leaves a GlazeWM that re-enables its tap time to do so.
+tap_disabled=0
+tap_check_at=0
+# No restart sooner than this, in case the tap gets disabled again at once.
+tap_restart_after=0
+# The tap check's last unexpected exit status, so it's logged once.
+tap_check_error=""
+
+# Restarts GlazeWM once its keyboard tap has been disabled for two checks in a
+# row, 10 seconds apart.
+check_tap() {
+  local out status
+  ((SECONDS >= tap_check_at)) || return 0
+  tap_check_at=$((SECONDS + 10))
+  [[ -x "$tap_check" ]] || return 0
+  # A wake restarts Zebar, and GlazeWM may be busy with monitor changes.
+  [[ -d "$wake_lock" ]] && return 0
+  # shellcheck disable=SC2046 # one argument per pid
+  out=$("$tap_check" $(pgrep -f "^$app") 2>&1)
+  status=$?
+  case $status in
+  0 | 4)
+    # 4: GlazeWM hasn't made its tap yet, just after it starts.
+    tap_disabled=0
+    tap_check_error=""
+    return 0
+    ;;
+  1) ;;
+  *)
+    [[ "$tap_check_error" == "$status" ]] ||
+      log "tap check failed (exit $status): $out"
+    tap_check_error=$status
+    return 0
+    ;;
+  esac
+  ((++tap_disabled >= 2)) || return 0
+  if ((SECONDS < tap_restart_after)); then
+    ((tap_disabled == 2)) &&
+      log "GlazeWM's keyboard tap is disabled again ($out), not restarting it within 5 minutes of the last restart"
+    return 0
+  fi
+  log "GlazeWM's keyboard tap is disabled ($out), restarting GlazeWM"
+  tap_disabled=0
+  tap_restart_after=$((SECONDS + 300))
+  restart_app
+}
+
+restart_app() {
+  # wm-exit runs the shutdown commands, which stop Zebar and borders. In the
+  # background, in case GlazeWM is too stuck to answer; app_running counts the
+  # CLI too, so the kill below covers both.
+  "$app" command wm-exit >/dev/null 2>&1 &
+  local _
+  for _ in {1..10}; do
+    app_running || break
+    sleep 1
+  done
+  if app_running; then
+    log "GlazeWM didn't exit, killing it"
+    pkill -KILL -f "^$app"
+    sleep 1
+  fi
+  # GlazeWM's startup commands start Zebar and borders again.
+  open -a GlazeWM
+  # The shutdown command set glazewm_running to 0 behind sync_once's back.
+  written=""
 }
 
 # Prints the time of GlazeWM's latest monitor event, or nothing.
@@ -278,6 +354,7 @@ while true; do
     start_monitor_watch
     monitor_watch_retry=$((SECONDS + 10))
   fi
+  app_running && check_tap
   # Monitors can drop out and reconnect several times in a row, so this waits
   # until 5 seconds pass without a monitor event. While a sleepwatcher wake
   # runs, it waits for that to finish. That wake clears the events its Zebar
