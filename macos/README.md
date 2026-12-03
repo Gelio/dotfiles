@@ -46,3 +46,22 @@ Delete those first, on Macs that skip yabai too:
 ```bash
 find ~/.config/yabai ~/.config/skhd ~/.config/sketchybar -type l ! -exec test -e {} \; -print -delete
 ```
+
+## SSH
+
+macOS's own SSH config prefers classical ECDH P-256 key exchange over
+OpenSSH's post-quantum hybrids. `install-all.sh` stows
+`~/.ssh/config.d/dotfiles.conf`, which puts `mlkem768x25519-sha256` and
+`sntrup761x25519-sha512` first. `ssh-config.sh` adds an `Include` for it as the
+first line of `~/.ssh/config` and leaves the rest of that file alone. On a Mac
+set up earlier, run `./stow.sh && ./ssh-config.sh` in `macos/core`. Check with:
+
+```bash
+ssh -vT git@github.com 2>&1 | grep 'kex: algorithm'  # mlkem768x25519-sha256
+```
+
+The shell's ssh-agent loads whichever default keys exist (`~/.ssh/id_rsa`,
+`id_ed25519`, ...), so no key type is named here. For a new key, use
+`ssh-keygen -t rsa -b 4096` for now. Azure DevOps accepts only RSA, and no git
+host accepts OpenSSH's post-quantum `ssh-mldsa44-ed25519` yet. Switch to that
+once the hosts list it in `server-sig-algs`.
