@@ -2,67 +2,67 @@
   "codebase-design": {
     "repo": "mattpocock/skills",
     "path": "skills/engineering/codebase-design",
-    "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
   "diagnosing-bugs": {
     "repo": "mattpocock/skills",
     "path": "skills/engineering/diagnosing-bugs",
-    "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
   "domain-modeling": {
     "repo": "mattpocock/skills",
     "path": "skills/engineering/domain-modeling",
-    "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
   "frontend-design": {
     "repo": "anthropics/skills",
     "path": "skills/frontend-design",
-    "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba"
+    "commit": "6e83444ffacecd38b93d1be8381967de84a427f6"
   },
   "grill-me": {
     "repo": "mattpocock/skills",
     "path": "skills/productivity/grill-me",
-    "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
   "grill-with-docs": {
     "repo": "mattpocock/skills",
     "path": "skills/engineering/grill-with-docs",
-    "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
   "grilling": {
     "repo": "mattpocock/skills",
     "path": "skills/productivity/grilling",
-    "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
   "improve-codebase-architecture": {
     "repo": "mattpocock/skills",
     "path": "skills/engineering/improve-codebase-architecture",
-    "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
   "pr": {
     "repo": "mattpocock/skills",
     "path": "skills/engineering/pr",
-    "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
   "prototype": {
     "repo": "mattpocock/skills",
     "path": "skills/engineering/prototype",
-    "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
   "research": {
     "repo": "mattpocock/skills",
     "path": "skills/engineering/research",
-    "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
   "retro": {
     "repo": "mattpocock/skills",
     "path": "skills/engineering/retro",
-    "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
   "teach": {
     "repo": "mattpocock/skills",
     "path": "skills/productivity/teach",
-    "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
   "vercel-composition-patterns": {
     "repo": "vercel-labs/agent-skills",
@@ -82,6 +82,6 @@
   "writing-for-agents": {
     "repo": "mattpocock/skills",
     "path": "skills/productivity/writing-for-agents",
-    "commit": "bbadaa631c37af594e5a05c9cefacd9956136b18"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   }
 }
