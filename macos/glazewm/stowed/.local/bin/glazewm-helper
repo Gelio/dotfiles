@@ -22,7 +22,6 @@
 # command it ran for it.
 set -uo pipefail
 
-karabiner_cli="/Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli"
 # The app itself: `pgrep -x glazewm` would also match the CLI.
 app=/Applications/GlazeWM.app/Contents/MacOS/glazewm
 
@@ -48,6 +47,34 @@ clear_stale_lock() {
   find "$wake_lock" -maxdepth 0 -mmin +1 -exec rmdir {} \; 2>/dev/null
 }
 
+# Prints the path to karabiner_cli. Looked up on every write, because a
+# Karabiner-Elements upgrade can move it while this runs: 17.0 moved it into
+# the app bundle. Under launchd's minimal PATH the PATH lookup finds nothing.
+find_karabiner_cli() {
+  local cli
+  for cli in \
+    "$(type -P karabiner_cli)" \
+    /Applications/Karabiner-Elements.app/Contents/Helpers/karabiner_cli \
+    "/Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli"; do
+    if [[ -n "$cli" && -x "$cli" ]]; then
+      echo "$cli"
+      return 0
+    fi
+  done
+  echo "karabiner_cli not found" >&2
+  return 127
+}
+
+# $1: 0 or 1. Prints karabiner_cli's errors.
+set_variable() {
+  local cli
+  cli=$(find_karabiner_cli 2>&1) || {
+    echo "$cli"
+    return 127
+  }
+  "$cli" --set-variables "{\"glazewm_running\":$1}" 2>&1
+}
+
 app_running() {
   pgrep -f "^$app" >/dev/null
 }
@@ -70,7 +97,7 @@ sync_once() {
   [[ "$value" == "$written" ]] && return 0
   # karabiner_cli fails while its socket is missing (asleep, or Karabiner
   # restarting) or still owned by root (just after login or a wake).
-  if out=$("$karabiner_cli" --set-variables "{\"glazewm_running\":$value}" 2>&1); then
+  if out=$(set_variable "$value"); then
     written=$value
     if [[ -n "$failing" ]]; then
       log "Karabiner writes work again"
@@ -159,9 +186,20 @@ log)
   log "$*"
   exit
   ;;
+stopped)
+  # GlazeWM's shutdown command, so the Karabiner rule turns off right away
+  # rather than at the main loop's next check. GlazeWM drops the output, so
+  # this writes to the LaunchAgent's log itself.
+  exec 2>>"$HOME/Library/Logs/com.github.gelio.glazewm-helper.log"
+  if ! out=$(set_variable 0); then
+    log "stopped: can't set glazewm_running to 0: $out"
+    exit 1
+  fi
+  exit
+  ;;
 "") ;;
 *)
-  echo "usage: $0 [wake <reason> | log <message>]" >&2
+  echo "usage: $0 [wake <reason> | log <message> | stopped]" >&2
   exit 2
   ;;
 esac

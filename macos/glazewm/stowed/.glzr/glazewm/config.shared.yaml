@@ -31,8 +31,11 @@ general:
 
   # Commands to run just before the WM is shutdown. Turns the Karabiner rule
   # off right away, rather than at glazewm-helper's next check.
+  # shell-exec on macOS splits on whitespace and expands nothing, so sh
+  # expands $HOME. An argument after the script would become sh's $0, so
+  # ${IFS} stands in for the space before the helper's argument.
   shutdown_commands:
-    - 'shell-exec /Library/Application Support/org.pqrs/Karabiner-Elements/bin/karabiner_cli --set-variables {"glazewm_running":0}'
+    - "shell-exec /bin/sh -c $HOME/.local/bin/glazewm-helper${IFS}stopped"
     # Zebar ignores SIGTERM and SIGINT on macOS.
     - "shell-exec pkill -KILL -ix zebar"
     - "shell-exec pkill -x borders"
