@@ -8,3 +8,6 @@ pnpm = "latest"
 pipx = "latest"
 "npm:typescript" = "6.0.3"
 "npm:basedpyright" = "latest"
+# For the Claude Code typescript-lsp plugin, which runs it from PATH. Neovim
+# uses vtsls from Mason instead.
+"npm:typescript-language-server" = "latest"
