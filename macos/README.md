@@ -53,7 +53,8 @@ macOS's own SSH config prefers classical ECDH P-256 key exchange over
 OpenSSH's post-quantum hybrids. `install-all.sh` stows
 `~/.ssh/config.d/dotfiles.conf`, which puts `mlkem768x25519-sha256` and
 `sntrup761x25519-sha512` first. `ssh-config.sh` adds an `Include` for it as the
-first line of `~/.ssh/config` and leaves the rest of that file alone. On a Mac
+first line of `~/.ssh/config` and leaves the rest of that file alone. It skips
+that before macOS 15.4, whose ssh would reject the unknown algorithm. On a Mac
 set up earlier, run `./stow.sh && ./ssh-config.sh` in `macos/core`. Check with:
 
 ```bash
