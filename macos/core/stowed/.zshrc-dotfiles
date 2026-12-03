@@ -67,16 +67,18 @@ export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib:$DYLD_FALLBACK_LIBRARY_P
 # sandbox. launchd's default agent socket lives at a per-boot randomized path
 # (/private/var/run/com.apple.launchd.*/Listeners) that the sandbox can't
 # allowlist by glob; a stable path can be. --apple-use-keychain pulls the
-# passphrase from Keychain so this stays non-interactive.
+# passphrase from Keychain so this stays non-interactive. Without a file
+# argument, ssh-add loads whichever default keys exist (~/.ssh/id_rsa, id_ecdsa,
+# id_ed25519, ...), so rotating to another key type needs no edit here.
 export SSH_AUTH_SOCK="$HOME/.ssh/agent.sock"
-# `ssh-add -l` exit codes drive the two cases; 0 (agent up, key loaded) = no-op.
+# `ssh-add -l` exit codes drive the two cases; 0 (agent up, keys loaded) = no-op.
 ssh-add -l >/dev/null 2>&1
 case $? in
   # 2 = can't reach any agent (first shell after boot; stale socket). Start a
-  # fresh agent at the fixed path, then load the key.
+  # fresh agent at the fixed path, then load the keys.
   2) rm -f "$SSH_AUTH_SOCK"; ssh-agent -a "$SSH_AUTH_SOCK" >/dev/null
-     ssh-add --apple-use-keychain "$HOME/.ssh/id_ed25519" </dev/null 2>/dev/null ;;
+     ssh-add --apple-use-keychain </dev/null 2>/dev/null ;;
   # 1 = agent running but holds no identities (agent outlived Keychain unlock,
-  # or key never added). Just load the key; don't spawn a duplicate agent.
-  1) ssh-add --apple-use-keychain "$HOME/.ssh/id_ed25519" </dev/null 2>/dev/null ;;
+  # or keys never added). Just load the keys; don't spawn a duplicate agent.
+  1) ssh-add --apple-use-keychain </dev/null 2>/dev/null ;;
 esac

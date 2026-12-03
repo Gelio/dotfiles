@@ -13,5 +13,6 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 
 ./brew-install.sh
 ./stow.sh
+./ssh-config.sh
 ./disable-input-source-shortcuts.sh
 ./enable-window-drag-gesture.sh
