@@ -115,9 +115,36 @@ if require("skip-installs") then
 	end
 end
 
+-- Machine-local changes, outside the repo, in a folder laid out like this one
+-- at ~/.config/dotfiles/local/.config/nvim: init.lua runs last, plugin/,
+-- ftplugin/ and after/ load like here, and lua/plugins-local/ holds lazy.nvim
+-- specs, which merge with the shared ones (opts for a plugin set up here too)
+local local_config =
+	vim.fs.joinpath(vim.env.XDG_CONFIG_HOME or vim.fs.joinpath(vim.env.HOME, ".config"), "dotfiles/local/.config/nvim")
+local local_rtp = {}
+for _, dir in ipairs({ local_config, local_config .. "/after" }) do
+	if vim.uv.fs_stat(dir) then
+		table.insert(local_rtp, dir)
+	end
+end
+
+local spec = { { import = "plugins" } }
+if vim.uv.fs_stat(local_config .. "/lua/plugins-local") then
+	-- lazy.nvim finds the specs through the runtimepath, before it resets it
+	vim.opt.rtp:append(local_config)
+	table.insert(spec, { import = "plugins-local" })
+end
+
 require("commands").setup()
-require("lazy").setup("plugins", {
+require("lazy").setup({
+	spec = spec,
 	change_detection = {
 		enabled = false,
 	},
+	-- Kept when lazy.nvim resets the runtimepath
+	performance = { rtp = { paths = local_rtp } },
 })
+
+if vim.uv.fs_stat(local_config .. "/init.lua") then
+	dofile(local_config .. "/init.lua")
+end
