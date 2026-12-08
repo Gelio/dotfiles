@@ -81,6 +81,15 @@ config.key_tables = {
 				patterns = { "[\\w@./~?&=%+#-]{3,}" },
 			}),
 		},
+		-- WORDs like Vim's W: anything between whitespace, such as src/app.ts:42:7.
+		-- An uppercase key implies Shift, so this doesn't clash with w
+		{
+			key = "W",
+			action = act.QuickSelectArgs({
+				label = "copy WORD",
+				patterns = { "\\S{3,}" },
+			}),
+		},
 		-- ctrl+shift+p was the command palette before it became the hints prefix
 		{ key = "p", action = act.ActivateCommandPalette },
 	},
