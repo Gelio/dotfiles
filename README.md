@@ -52,6 +52,26 @@ group off later does not remove its links; run
 
 Upgrade tools with `mise upgrade` and mise itself with `mise self-update`.
 
+### Machine-local changes
+
+Changes for one machine go in files outside the repo, so they stay out of
+`git status` and survive upstream changes to the shared config. Most live under
+`~/.config/dotfiles/local/` (or `$XDG_CONFIG_HOME/dotfiles/local/`), at the
+target's path below `~`:
+
+| Config        | Local file                                                                                                                              |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| WezTerm       | `~/.config/dotfiles/local/.config/wezterm/wezterm.lua`, returning `function(config, wezterm)` that changes `config`                     |
+| Neovim        | `~/.config/dotfiles/local/.config/nvim/`: `init.lua` runs last, `plugin/` and `after/` load, `lua/plugins-local/` holds lazy.nvim specs |
+| Claude, Codex | Overlays under `~/.config/dotfiles/local/`, see [Coding agents](universal/agents/README.md)                                             |
+| tmux          | `~/.tmux.local.conf`                                                                                                                    |
+| SSH (macOS)   | `~/.ssh/config`, which includes the shared drop-in                                                                                      |
+| git           | `~/.gitconfig`, which includes the shared config                                                                                        |
+| zsh           | `~/.zshrc` and `~/.zshrc.d/`                                                                                                            |
+
+WezTerm reloads when its local file changes, but can't watch one that doesn't
+exist yet: reload once with `Ctrl+Shift+R` after creating it.
+
 ### Moving an existing machine from stow
 
 Machines set up with the old per-tool `stow.sh` scripts have leftovers that
