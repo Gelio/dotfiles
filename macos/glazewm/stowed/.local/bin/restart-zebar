@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Restarts Zebar, for when its bar is missing anyway. Zebar ignores SIGTERM
+# and SIGINT on macOS, so this kills it with SIGKILL, waits up to 5 seconds
+# for it to exit, then starts it again.
+set -uo pipefail
+
+pkill -KILL -ix zebar
+for _ in {1..50}; do
+  pgrep -ix zebar >/dev/null || break
+  sleep 0.1
+done
+if pgrep -ix zebar >/dev/null; then
+  echo "restart-zebar: Zebar is still running 5 seconds after SIGKILL" >&2
+  exit 1
+fi
+exec open -a Zebar

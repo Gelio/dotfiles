@@ -91,4 +91,7 @@ with `swiftc` from the Command Line Tools. It logs what it does, and the sleep a
 and reloads it when it changes, because endpoint security on a managed Mac may
 flag that as persistence. If macOS asks, allow it as a background item.
 
+When the bar is missing anyway, `restart-zebar` restarts Zebar. Zebar ignores
+SIGTERM on macOS, so it kills it with SIGKILL first.
+
 [glzr-io/glazewm#1479]: https://github.com/glzr-io/glazewm/issues/1479
