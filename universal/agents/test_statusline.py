@@ -1,7 +1,7 @@
-"""Tests for the context section of home/.claude/statusline-command.sh.
+"""Tests for home/.claude/statusline-command.sh: its context and title sections.
 
 Run with `mise run test`. Each test feeds the script status line JSON, as
-Claude Code does, and checks the context section it prints.
+Claude Code does, and checks the section it prints.
 """
 
 import json
@@ -102,6 +102,78 @@ class StatuslineContextTest(unittest.TestCase):
         self.assertTrue(
             self.section(context_window(170_000, 200_000, 85)).startswith(RED)
         )
+
+
+BOLD = "\x1b[1m"
+
+
+class StatuslineTitleTest(unittest.TestCase):
+    def setUp(self):
+        self._dir = tempfile.TemporaryDirectory()
+        self.transcript = Path(self._dir.name) / "transcript.jsonl"
+
+    def tearDown(self):
+        self._dir.cleanup()
+
+    def first_section(self, *entries: dict) -> str:
+        """Writes the transcript, then returns the first section printed."""
+        self.transcript.write_text(
+            "".join(json.dumps(entry) + "\n" for entry in entries)
+        )
+        out = subprocess.run(
+            ["bash", str(SCRIPT)],
+            input=json.dumps(
+                {"transcript_path": str(self.transcript), "model": {"id": "m"}}
+            ),
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**os.environ, "HOME": self._dir.name},
+        ).stdout
+        return out.rstrip("\n").split(" \x1b[38;5;247m│\x1b[0m ")[0]
+
+    def test_generated_title_in_bold(self):
+        self.assertEqual(
+            self.first_section(
+                {"type": "user", "message": {"content": "hi"}},
+                {"type": "ai-title", "aiTitle": "Old title"},
+                {"type": "ai-title", "aiTitle": "Dotfiles updates"},
+            ),
+            BOLD + "Dotfiles updates\x1b[0m",
+        )
+
+    def test_rename_wins_over_a_later_generated_title(self):
+        self.assertEqual(
+            ANSI.sub(
+                "",
+                self.first_section(
+                    {"type": "custom-title", "customTitle": "first rename"},
+                    {"type": "custom-title", "customTitle": "my rename"},
+                    {"type": "ai-title", "aiTitle": "Generated"},
+                ),
+            ),
+            "my rename",
+        )
+
+    def test_long_title_is_cut_to_40_characters(self):
+        title = ANSI.sub(
+            "",
+            self.first_section({"type": "ai-title", "aiTitle": "ż" * 30 + "x" * 30}),
+        )
+        self.assertEqual(title, "ż" * 30 + "x" * 9 + "…")
+
+    def test_title_quoted_in_a_message_is_not_used(self):
+        quoted = '{"type":"ai-title","aiTitle":"fake"}'
+        self.assertEqual(
+            ANSI.sub(
+                "",
+                self.first_section({"type": "user", "message": {"content": quoted}}),
+            ),
+            "m",
+        )
+
+    def test_no_title_leaves_the_model_first(self):
+        self.assertEqual(ANSI.sub("", self.first_section({"type": "user"})), "m")
 
 
 if __name__ == "__main__":

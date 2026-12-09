@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Claude Code status line: model, effort, directory and git branch, context,
-# plan usage limits and session time.
+# Claude Code status line: conversation title, model, effort, directory and git
+# branch, context, plan usage limits and session time.
 
 input=$(cat)
 
@@ -66,6 +66,20 @@ fi
     (.rate_limits.seven_day.used_percentage // "" | if . == "" then . else floor end),
     (.cost.total_duration_ms // "" | if . == "" then . else floor end)
 ' <<<"$input")
+
+# The conversation's title: the latest /rename, else the title Claude Code
+# generated. grep keeps jq off the rest of a long transcript.
+title=""
+if [[ -f "$limits_transcript" ]]; then
+  title=$(grep -E '"type": ?"(custom-title|ai-title)"' "$limits_transcript" 2>/dev/null |
+    jq -rs '
+      (map(select(.type == "custom-title") | .customTitle // empty) | last)
+      // (map(select(.type == "ai-title") | .aiTitle // empty) | last)
+      // ""
+      | gsub("[[:cntrl:]]"; " ")
+      | if length > 40 then .[0:39] + "…" else . end
+    ' 2>/dev/null)
+fi
 
 reset=$'\e[0m'
 # A mid gray rather than the faint attribute, which some colorschemes make
@@ -155,6 +169,9 @@ context_color() {
 }
 
 sections=()
+
+bold=$'\e[1m'
+[[ -n "$title" ]] && sections+=("${bold}${title}${reset}")
 
 model_section=""
 if [[ -n "$model" ]]; then
