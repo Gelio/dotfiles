@@ -3,12 +3,6 @@
 A list of my personal dotfiles, configuration files, and scripts that install
 various applications.
 
-The Ubuntu install scripts and i3 desktop config that lived in `ubuntu/` have
-been removed. Commit `6651c717` is the last one that changed them, so
-`git ls-tree -r --name-only 6651c717 -- ubuntu/` lists them and
-`git restore --source=6651c717 -- ubuntu/` brings them back.
-`git log -- ubuntu/` shows their history.
-
 ## Universal tools (mise)
 
 CLI tools and their config files are managed by [mise](https://mise.jdx.dev).
@@ -110,7 +104,7 @@ cargo install --list   # uninstall the ones now in universal/mise/config/*.toml
 ls ~/go/bin            # remove lazygit, lazydocker, gotop
 ```
 
-Directories mise now links as a whole (`~/.config/lazygit`, `~/.config/kitty`,
+Directories mise now links as a whole (`~/.config/lazygit`, `~/.config/wezterm`,
 ...) may still be real directories or old stow links. `bootstrap.sh` moves them
 to `<dir>.pre-mise-<timestamp>` before linking; delete those once you've checked
 them.
@@ -118,8 +112,7 @@ them.
 An older mise is fine as long as it is at least the pinned version; otherwise
 run `mise self-update` first. `bootstrap.sh` checks this.
 
-The terminal emulators (ghostty, kitty, wezterm) are not installed by mise, but
-their config is linked by it anyway. Neovim keeps its own `install.sh`/`stow.sh`
+WezTerm is not installed by mise, but its config is linked by it anyway. Neovim keeps its own `install.sh`/`stow.sh`
 scripts and `stowed/` folder.
 
 ## Per-system setup

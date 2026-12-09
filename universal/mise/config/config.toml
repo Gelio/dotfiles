@@ -100,24 +100,8 @@ root = "rust/home"
 target = "~"
 mode = "symlink-each"
 
-# Terminal emulators are not installed by mise, but linking their config on a
-# machine without them is harmless.
-[dotfile_groups.ghostty]
-root = "ghostty/home"
-target = "~"
-mode = "symlink-each"
-
-[dotfile_groups.ghostty.entries]
-"~/.config/ghostty" = { mode = "symlink" }
-
-[dotfile_groups.kitty]
-root = "kitty/home"
-target = "~"
-mode = "symlink-each"
-
-[dotfile_groups.kitty.entries]
-"~/.config/kitty" = { mode = "symlink" }
-
+# WezTerm is not installed by mise, but linking its config on a machine
+# without it is harmless.
 [dotfile_groups.wezterm]
 root = "wezterm/home"
 target = "~"

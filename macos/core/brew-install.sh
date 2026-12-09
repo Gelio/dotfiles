@@ -5,7 +5,6 @@ casks=(
   firefox
   karabiner-elements
   obsidian
-  kitty
   wezterm@nightly
   raycast
   kap
