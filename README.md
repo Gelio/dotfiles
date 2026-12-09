@@ -52,6 +52,36 @@ group off later does not remove its links; run
 
 Upgrade tools with `mise upgrade` and mise itself with `mise self-update`.
 
+### Machine-local changes
+
+Changes for one machine go in files outside the repo, so they stay out of
+`git status` and survive upstream changes to the shared config. Most live under
+`~/.config/dotfiles/local/` (or `$XDG_CONFIG_HOME/dotfiles/local/`), at the
+target's path below `~`:
+
+| Config        | Local file                                                                                                                              |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| WezTerm       | `~/.config/dotfiles/local/.config/wezterm/wezterm.lua`, returning `function(config, wezterm)` that changes `config`                     |
+| Neovim        | `~/.config/dotfiles/local/.config/nvim/`: `init.lua` runs last, `plugin/` and `after/` load, `lua/plugins-local/` holds lazy.nvim specs |
+| Starship      | `~/.config/dotfiles/local/.config/starship.toml`, merged with the shared file into `~/.cache/dotfiles/` before each prompt              |
+| atuin         | `~/.config/dotfiles/local/.config/atuin/config.toml`, merged the same way                                                               |
+| Claude, Codex | Overlays under `~/.config/dotfiles/local/`, see [Coding agents](universal/agents/README.md)                                             |
+| tmux          | `~/.tmux.local.conf`                                                                                                                    |
+| SSH (macOS)   | `~/.ssh/config`, which includes the shared drop-in                                                                                      |
+| git           | `~/.gitconfig`, which includes the shared config                                                                                        |
+| zsh           | `~/.zshrc` and `~/.zshrc.d/`                                                                                                            |
+
+WezTerm reloads when its local file changes, but can't watch one that doesn't
+exist yet: reload once with `Ctrl+Shift+R` after creating it.
+
+Starship and atuin read a single file and can't include another, so for them
+the shell merges the shared config and the local one into a generated copy and
+points the tool at it (`STARSHIP_CONFIG`, `ATUIN_CONFIG_DIR`). The local file
+holds only the changes: tables merge key by key and other values replace the
+shared ones. The copy is rebuilt only when either file changes, and with a
+broken local file the shell warns once and uses the shared config. The atuin
+daemon, if used, reads its config only when it starts.
+
 ### Moving an existing machine from stow
 
 Machines set up with the old per-tool `stow.sh` scripts have leftovers that
