@@ -128,8 +128,12 @@ for _, dir in ipairs({ local_config, local_config .. "/after" }) do
 	end
 end
 
-local spec = { { import = "plugins" } }
-if vim.uv.fs_stat(local_config .. "/lua/plugins-local") then
+local shared_spec = { import = "plugins" }
+local spec = { shared_spec }
+local lockfile = vim.fs.joinpath(vim.fn.stdpath("config"), "lazy-lock.json")
+local local_lockfile = vim.fs.joinpath(local_config, "lazy-lock.json")
+local has_local_specs = vim.uv.fs_stat(local_config .. "/lua/plugins-local") ~= nil
+if has_local_specs then
 	-- lazy.nvim finds the specs through the runtimepath, before it resets it
 	vim.opt.rtp:append(local_config)
 	table.insert(spec, { import = "plugins-local" })
@@ -138,12 +142,18 @@ end
 require("commands").setup()
 require("lazy").setup({
 	spec = spec,
+	-- With local specs, plugins only they add are pinned in local_lockfile,
+	-- not in the repo's lazy-lock.json
+	lockfile = has_local_specs and require("local-lockfile").merged(lockfile, local_lockfile) or lockfile,
 	change_detection = {
 		enabled = false,
 	},
 	-- Kept when lazy.nvim resets the runtimepath
 	performance = { rtp = { paths = local_rtp } },
 })
+if has_local_specs then
+	require("local-lockfile").split_on_update(lockfile, local_lockfile, shared_spec)
+end
 
 if vim.uv.fs_stat(local_config .. "/init.lua") then
 	dofile(local_config .. "/init.lua")
