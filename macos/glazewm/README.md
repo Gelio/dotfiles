@@ -18,6 +18,26 @@ Then open GlazeWM and grant it Accessibility (on macOS 27: Privacy & Security �
 Device Control and Data Access). If it then manages no windows, turn that toggle
 off and on again.
 
+## Trackpad swipe
+
+A three-finger horizontal swipe switches GlazeWM workspaces on the current
+monitor: fingers moving right go to the next workspace, left to the previous
+one. One swipe switches one workspace. Four fingers and mostly vertical swipes
+are ignored. Hammerspoon does this (`stowed/.hammerspoon/`): it has no swipe
+trigger, so it reads the raw trackpad touches and runs `glazewm command focus`
+itself. The thresholds are in `M.config` in `glazewm_swipe.lua`.
+
+It needs two manual steps:
+
+- Open Hammerspoon, grant it Accessibility, and turn on "Launch Hammerspoon at
+  login" in its preferences.
+- Set System Settings → Trackpad → More Gestures → "Swipe between full-screen
+  applications" to four fingers, or turn it off. Hammerspoon only listens, so
+  otherwise macOS acts on the same swipe.
+
+macOS sometimes turns off an event tap, and Hammerspoon checks every 5 seconds
+and turns it back on.
+
 ## Bindings and Karabiner
 
 GlazeWM's bindings use Left Option only, so Right Option still types Polish

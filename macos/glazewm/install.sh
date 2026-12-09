@@ -8,6 +8,8 @@ pushd "$script_dir" >/dev/null
 casks=(
   glzr-io/tap/glazewm
   glzr-io/tap/zebar
+  # Switches workspaces with a three-finger trackpad swipe
+  hammerspoon
 )
 
 formulae=(
@@ -152,3 +154,4 @@ if ((${#failed_casks[@]})); then
 fi
 
 echo "Open GlazeWM and grant it Accessibility in System Settings → Privacy & Security (on macOS 27: Device Control and Data Access)."
+echo "For the trackpad swipe: open Hammerspoon, grant it Accessibility too, and set Trackpad → More Gestures → \"Swipe between full-screen applications\" to four fingers or off."
