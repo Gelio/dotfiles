@@ -68,6 +68,12 @@ target's path below `~`:
 WezTerm reloads when its local file changes, but can't watch one that doesn't
 exist yet: reload once with `Ctrl+Shift+R` after creating it.
 
+With local Neovim specs, lazy.nvim uses a lockfile generated under
+`~/.local/state/nvim/dotfiles/` from the repo's `lazy-lock.json` and a
+`lazy-lock.json` next to the local specs. Each time lazy.nvim writes it, a
+plugin that only local specs add goes back to the local one, so the repo's
+lockfile only ever pins shared plugins.
+
 Starship and atuin read a single file and can't include another, so for them
 the shell merges the shared config and the local one into a generated copy and
 points the tool at it (`STARSHIP_CONFIG`, `ATUIN_CONFIG_DIR`). The local file
