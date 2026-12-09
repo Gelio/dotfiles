@@ -7,9 +7,12 @@
 #   Karabiner turns Left Option+<key> into Control+Option+Command+<key>. Few
 #   apps use those shortcuts, but an app would still get them if GlazeWM
 #   weren't there to take them.
-# - On system or display wakeup, through sleepwatcher, runs `glazewm-helper
-#   wake`: waking from system sleep clears the variable, and Zebar's bars
-#   vanish after any display sleep.
+# - On system wakeup, through sleepwatcher, runs `glazewm-helper wake`:
+#   waking from system sleep clears the variable, and Zebar's bars vanish.
+# - Runs the same wake action when the display wakes from a display-only
+#   sleep, which Zebar's bars vanish after too. It polls the display state
+#   with glazewm-display-check, because sleepwatcher's display events never
+#   fire on some Macs (macOS 27 on Apple Silicon, for one).
 # - Runs the same wake action when GlazeWM reports a monitor added or removed,
 #   once monitors have settled: Zebar loses its bars then too, and a display
 #   that drops out and reconnects isn't a display wakeup to sleepwatcher.
@@ -42,6 +45,9 @@ state_dir="$HOME/Library/Caches/glazewm-helper"
 mkdir -p "$state_dir" && chmod 700 "$state_dir"
 display_changed="$state_dir/display-changed"
 wake_lock="$state_dir/wake.lock"
+# When the latest wake started, so a display wakeup that a system wakeup's
+# wake already covered doesn't restart Zebar again.
+wake_started="$state_dir/wake-started"
 
 log() {
   echo "$(date '+%Y-%m-%d %H:%M:%S') glazewm-helper[$$]: $*" >&2
@@ -191,16 +197,64 @@ restart_app() {
   written=""
 }
 
-# Prints the time of GlazeWM's latest monitor event, or nothing.
-monitor_changed_at() {
+# $1: a file holding a time in seconds since the epoch. Prints the time, or
+# nothing.
+read_time() {
   local t=""
-  [[ -s "$display_changed" ]] && read -r t <"$display_changed"
+  [[ -s "$1" ]] && read -r t <"$1"
   # Arithmetic would evaluate anything else in the file as code.
   if [[ -n "$t" && ! "$t" =~ ^[0-9]+$ ]]; then
-    rm -f "$display_changed"
+    rm -f "$1"
     t=""
   fi
   echo "$t"
+}
+
+# Prints the time of GlazeWM's latest monitor event, or nothing.
+monitor_changed_at() {
+  read_time "$display_changed"
+}
+
+# Compiled by install.sh from glazewm-display-check.swift.
+display_check="$HOME/.local/bin/glazewm-display-check"
+# awake or asleep, as last seen; empty before the first check.
+display_state=""
+display_check_at=0
+# When a display wakeup was seen, until a wake covers it.
+display_woke_at=""
+# The display check's last unexpected exit status, so it's logged once.
+display_check_error=""
+
+# Logs display sleep and wakeup, every 3 seconds at most, and records when the
+# display woke up, for the main loop to wake.
+check_display() {
+  local out status state
+  ((SECONDS >= display_check_at)) || return 0
+  display_check_at=$((SECONDS + 3))
+  [[ -x "$display_check" ]] || return 0
+  out=$("$display_check" 2>&1)
+  status=$?
+  case $status in
+  0) state=awake ;;
+  1) state=asleep ;;
+  *)
+    [[ "$display_check_error" == "$status" ]] ||
+      log "display check failed (exit $status): $out"
+    display_check_error=$status
+    return 0
+    ;;
+  esac
+  display_check_error=""
+  if [[ -n "$display_state" && "$state" != "$display_state" ]]; then
+    if [[ "$state" == awake ]]; then
+      log "display wakeup ($out)"
+      display_woke_at=$(date +%s)
+    else
+      log "display sleep"
+      display_woke_at=""
+    fi
+  fi
+  display_state=$state
 }
 
 sync_once() {
@@ -242,6 +296,7 @@ wake() {
     return 75
   fi
   trap 'rmdir "$wake_lock"' EXIT
+  date +%s >"$wake_started"
 
   # Gives Karabiner time to finish waking up, then retries for a few seconds.
   sleep 3
@@ -392,6 +447,22 @@ while true; do
     monitor_watch_retry=$((SECONDS + 10))
   fi
   app_running && check_tap
+  check_display
+  # A display wakeup that comes with a system wakeup gets sleepwatcher's wake,
+  # which may start a little after this sees the display on. So this waits 5
+  # seconds, and wakes only if no wake started since the display came on (up
+  # to 5 seconds before this saw it, between checks).
+  if [[ -n "$display_woke_at" && ! -d "$wake_lock" ]] &&
+    (($(date +%s) - display_woke_at >= 5)); then
+    started=$(read_time "$wake_started")
+    if [[ -n "$started" ]] && ((started >= display_woke_at - 5)); then
+      log "display wakeup: a wake since then covered it"
+      display_woke_at=""
+    else
+      (wake "display wakeup")
+      (($? == 75)) || display_woke_at=""
+    fi
+  fi
   # Monitors can drop out and reconnect several times in a row, so this waits
   # until 5 seconds pass without a monitor event. While a sleepwatcher wake
   # runs, it waits for that to finish. That wake clears the events its Zebar

@@ -82,13 +82,18 @@ Otherwise start GlazeWM afterwards.
 Karabiner rule in step with GlazeWM (restoring it within a minute when Karabiner
 restarts), and through sleepwatcher restores the rule and Zebar's bars on wake
 (waking from sleep clears one and hides the other). It also restarts Zebar a few
-seconds after GlazeWM reports a monitor added or removed, because the bars
-vanish then too. When macOS disables GlazeWM's keyboard tap, which leaves the
+seconds after GlazeWM reports a monitor added or removed, or after the display
+wakes from a display-only sleep, because the bars vanish then too. It polls the
+display state with `glazewm-display-check`, since sleepwatcher's display events
+never fire on some Macs. When macOS disables GlazeWM's keyboard tap, which leaves the
 GlazeWM keys dead ([glzr-io/glazewm#1479]), it restarts GlazeWM, at most once
 every 5 minutes. That uses `glazewm-tap-check`, which `install.sh` compiles
-with `swiftc` from the Command Line Tools. It logs what it does, and the sleep and wake events it sees, to
+with `swiftc` from the Command Line Tools, like `glazewm-display-check`. It logs what it does, and the sleep and wake events it sees, to
 `~/Library/Logs/com.github.gelio.glazewm-helper.log`. `install.sh` only rewrites
 and reloads it when it changes, because endpoint security on a managed Mac may
 flag that as persistence. If macOS asks, allow it as a background item.
+
+When the bar is missing anyway, `restart-zebar` restarts Zebar. Zebar ignores
+SIGTERM on macOS, so it kills it with SIGKILL first.
 
 [glzr-io/glazewm#1479]: https://github.com/glzr-io/glazewm/issues/1479
