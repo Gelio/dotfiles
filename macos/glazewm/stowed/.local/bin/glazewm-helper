@@ -47,8 +47,10 @@ log() {
   echo "$(date '+%Y-%m-%d %H:%M:%S') glazewm-helper[$$]: $*" >&2
 }
 
-# A lock left by a killed wake would block every later one.
+# A lock left by a killed wake would block every later one. The main loop
+# calls this every second, so it starts find only when there is a lock.
 clear_stale_lock() {
+  [[ -d "$wake_lock" ]] || return 0
   find "$wake_lock" -maxdepth 0 -mmin +1 -exec rmdir {} \; 2>/dev/null
 }
 
@@ -167,9 +169,13 @@ monitor_changed_at() {
   echo "$t"
 }
 
+# $1: 1 or 0 if the caller already knows whether GlazeWM runs.
 sync_once() {
-  local value=0 out status
-  app_running && value=1
+  local value=${1:-} out status
+  if [[ -z "$value" ]]; then
+    value=0
+    app_running && value=1
+  fi
   [[ "$value" == "$written" ]] && return 0
   # karabiner_cli fails while its socket is missing (asleep, or Karabiner
   # restarting) or still owned by root (just after login or a wake).
@@ -335,13 +341,16 @@ refreshed=$SECONDS
 # that's down for a while (during a dark wake, say) costs few calls.
 retry_at=0
 while true; do
+  # Once per pass: each check starts pgrep, and the loop runs every second.
+  running=0
+  app_running && running=1
   # Forgets the last write about once a minute, so this rewrites it.
   if ((SECONDS - refreshed >= 60)); then
     written=""
     refreshed=$SECONDS
   fi
   if ((SECONDS >= retry_at)); then
-    sync_once || retry_at=$((SECONDS + 10))
+    sync_once "$running" || retry_at=$((SECONDS + 10))
   fi
   # Restarts sleepwatcher if it died, by exiting: launchd starts this again.
   if ! kill -0 "$sleepwatcher_pid" 2>/dev/null; then
@@ -349,12 +358,12 @@ while true; do
     exit 1
   fi
 
-  if app_running && ! kill -0 "$monitor_watch_pid" 2>/dev/null &&
+  if ((running)) && ! kill -0 "$monitor_watch_pid" 2>/dev/null &&
     ((SECONDS >= monitor_watch_retry)); then
     start_monitor_watch
     monitor_watch_retry=$((SECONDS + 10))
   fi
-  app_running && check_tap
+  ((running)) && check_tap
   # Monitors can drop out and reconnect several times in a row, so this waits
   # until 5 seconds pass without a monitor event. While a sleepwatcher wake
   # runs, it waits for that to finish. That wake clears the events its Zebar
