@@ -7,9 +7,12 @@
 #   Karabiner turns Left Option+<key> into Control+Option+Command+<key>. Few
 #   apps use those shortcuts, but an app would still get them if GlazeWM
 #   weren't there to take them.
-# - On system or display wakeup, through sleepwatcher, runs `glazewm-helper
-#   wake`: waking from system sleep clears the variable, and Zebar's bars
-#   vanish after any display sleep.
+# - On system wakeup, through sleepwatcher, runs `glazewm-helper wake`:
+#   waking from system sleep clears the variable, and Zebar's bars vanish.
+# - Runs the same wake action when the display wakes from a display-only
+#   sleep, which Zebar's bars vanish after too. It polls the display state
+#   with glazewm-display-check, because sleepwatcher's display events never
+#   fire on some Macs (macOS 27 on Apple Silicon, for one).
 # - Runs the same wake action when GlazeWM reports a monitor added or removed,
 #   once monitors have settled: Zebar loses its bars then too, and a display
 #   that drops out and reconnects isn't a display wakeup to sleepwatcher.
@@ -42,6 +45,9 @@ state_dir="$HOME/Library/Caches/glazewm-helper"
 mkdir -p "$state_dir" && chmod 700 "$state_dir"
 display_changed="$state_dir/display-changed"
 wake_lock="$state_dir/wake.lock"
+# When the latest wake started, so a display wakeup that a system wakeup's
+# wake already covered doesn't restart Zebar again.
+wake_started="$state_dir/wake-started"
 
 log() {
   echo "$(date '+%Y-%m-%d %H:%M:%S') glazewm-helper[$$]: $*" >&2
@@ -52,6 +58,40 @@ log() {
 clear_stale_lock() {
   [[ -d "$wake_lock" ]] || return 0
   find "$wake_lock" -maxdepth 0 -mmin +1 -exec rmdir {} \; 2>/dev/null
+}
+
+# Runs "$@", stopping it if it runs longer than $1 seconds, and returns 124
+# then, like GNU timeout, which macOS lacks. Prints a line when it stops it.
+# For calls that can hang for good, such as karabiner_cli's XPC call, which
+# once blocked the main loop for 23 hours after starting during a sleep.
+run_with_timeout() {
+  local limit=$1 pid watcher status started=$SECONDS
+  shift
+  "$@" &
+  pid=$!
+  # Its own output goes nowhere, so a caller's $(...) doesn't wait for it.
+  (
+    trap 'kill "$nap" 2>/dev/null; exit 0' TERM
+    sleep "$limit" &
+    nap=$!
+    wait "$nap"
+    kill -TERM "$pid" 2>/dev/null || exit 0
+    sleep 2 &
+    nap=$!
+    wait "$nap"
+    kill -KILL "$pid" 2>/dev/null
+  ) >/dev/null 2>&1 &
+  watcher=$!
+  wait "$pid"
+  status=$?
+  kill -TERM "$watcher" 2>/dev/null
+  wait "$watcher" 2>/dev/null
+  # Killed by the watcher: SIGTERM (143) or SIGKILL (137), once time was up.
+  if ((status == 143 || status == 137)) && ((SECONDS - started >= limit)); then
+    echo "${1##*/} didn't finish within $limit seconds, stopped it"
+    return 124
+  fi
+  return "$status"
 }
 
 # Prints the path to karabiner_cli. Looked up on every write, because a
@@ -79,7 +119,7 @@ set_variable() {
     echo "$cli"
     return 127
   }
-  "$cli" --set-variables "{\"glazewm_running\":$1}" 2>&1
+  run_with_timeout 5 "$cli" --set-variables "{\"glazewm_running\":$1}" 2>&1
 }
 
 app_running() {
@@ -107,7 +147,7 @@ check_tap() {
   # A wake restarts Zebar, and GlazeWM may be busy with monitor changes.
   [[ -d "$wake_lock" ]] && return 0
   # shellcheck disable=SC2046 # one argument per pid
-  out=$("$tap_check" $(pgrep -f "^$app") 2>&1)
+  out=$(run_with_timeout 5 "$tap_check" $(pgrep -f "^$app") 2>&1)
   status=$?
   case $status in
   0 | 4)
@@ -141,7 +181,7 @@ restart_app() {
   # background, in case GlazeWM is too stuck to answer; app_running counts the
   # CLI too, so the kill below covers both.
   "$app" command wm-exit >/dev/null 2>&1 &
-  local _
+  local _ out
   for _ in {1..10}; do
     app_running || break
     sleep 1
@@ -151,22 +191,72 @@ restart_app() {
     pkill -KILL -f "^$app"
     sleep 1
   fi
-  # GlazeWM's startup commands start Zebar and borders again.
-  open -a GlazeWM
+  # GlazeWM's startup commands start Zebar and borders again. open asks
+  # LaunchServices, which can stall like karabiner_cli's XPC call.
+  out=$(run_with_timeout 10 open -a GlazeWM 2>&1) ||
+    log "can't start GlazeWM (exit $?): $out"
   # The shutdown command set glazewm_running to 0 behind sync_once's back.
   written=""
 }
 
-# Prints the time of GlazeWM's latest monitor event, or nothing.
-monitor_changed_at() {
+# $1: a file holding a time in seconds since the epoch. Prints the time, or
+# nothing.
+read_time() {
   local t=""
-  [[ -s "$display_changed" ]] && read -r t <"$display_changed"
+  [[ -s "$1" ]] && read -r t <"$1"
   # Arithmetic would evaluate anything else in the file as code.
   if [[ -n "$t" && ! "$t" =~ ^[0-9]+$ ]]; then
-    rm -f "$display_changed"
+    rm -f "$1"
     t=""
   fi
   echo "$t"
+}
+
+# Prints the time of GlazeWM's latest monitor event, or nothing.
+monitor_changed_at() {
+  read_time "$display_changed"
+}
+
+# Compiled by install.sh from glazewm-display-check.swift.
+display_check="$HOME/.local/bin/glazewm-display-check"
+# awake or asleep, as last seen; empty before the first check.
+display_state=""
+display_check_at=0
+# When a display wakeup was seen, until a wake covers it.
+display_woke_at=""
+# The display check's last unexpected exit status, so it's logged once.
+display_check_error=""
+
+# Logs display sleep and wakeup, every 3 seconds at most, and records when the
+# display woke up, for the main loop to wake.
+check_display() {
+  local out status state
+  ((SECONDS >= display_check_at)) || return 0
+  display_check_at=$((SECONDS + 3))
+  [[ -x "$display_check" ]] || return 0
+  out=$("$display_check" 2>&1)
+  status=$?
+  case $status in
+  0) state=awake ;;
+  1) state=asleep ;;
+  *)
+    [[ "$display_check_error" == "$status" ]] ||
+      log "display check failed (exit $status): $out"
+    display_check_error=$status
+    return 0
+    ;;
+  esac
+  display_check_error=""
+  if [[ -n "$display_state" && "$state" != "$display_state" ]]; then
+    if [[ "$state" == awake ]]; then
+      log "display wakeup ($out)"
+      display_woke_at=$(date +%s)
+    else
+      log "display sleep"
+      display_woke_at=""
+    fi
+  fi
+  display_state=$state
 }
 
 # $1: 1 or 0 if the caller already knows whether GlazeWM runs.
@@ -198,7 +288,7 @@ sync_once() {
 
 # $1: what triggered it, for the log. Returns 75 when another wake is running.
 wake() {
-  local started=$SECONDS changed_at restarted_at latest
+  local started=$SECONDS changed_at restarted_at latest out
   log "wake ($1)"
   if ! app_running; then
     log "wake: GlazeWM isn't running, nothing to do"
@@ -212,6 +302,7 @@ wake() {
     return 75
   fi
   trap 'rmdir "$wake_lock"' EXIT
+  date +%s >"$wake_started"
 
   # Gives Karabiner time to finish waking up, then retries for a few seconds.
   sleep 3
@@ -252,7 +343,8 @@ wake() {
   # exited meanwhile.
   if app_running; then
     log "wake: restarting Zebar"
-    open -a Zebar
+    out=$(run_with_timeout 10 open -a Zebar 2>&1) ||
+      log "wake: can't start Zebar (exit $?): $out"
   else
     log "wake: GlazeWM exited meanwhile, not restarting Zebar"
   fi
@@ -364,6 +456,22 @@ while true; do
     monitor_watch_retry=$((SECONDS + 10))
   fi
   ((running)) && check_tap
+  check_display
+  # A display wakeup that comes with a system wakeup gets sleepwatcher's wake,
+  # which may start a little after this sees the display on. So this waits 5
+  # seconds, and wakes only if no wake started since the display came on (up
+  # to 5 seconds before this saw it, between checks).
+  if [[ -n "$display_woke_at" && ! -d "$wake_lock" ]] &&
+    (($(date +%s) - display_woke_at >= 5)); then
+    started=$(read_time "$wake_started")
+    if [[ -n "$started" ]] && ((started >= display_woke_at - 5)); then
+      log "display wakeup: a wake since then covered it"
+      display_woke_at=""
+    else
+      (wake "display wakeup")
+      (($? == 75)) || display_woke_at=""
+    fi
+  fi
   # Monitors can drop out and reconnect several times in a row, so this waits
   # until 5 seconds pass without a monitor event. While a sleepwatcher wake
   # runs, it waits for that to finish. That wake clears the events its Zebar
