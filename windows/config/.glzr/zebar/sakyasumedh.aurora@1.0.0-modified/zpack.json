@@ -79,7 +79,7 @@
     {
       "name": "bar-macos",
       "htmlPath": "./bar-macos.html",
-      "zOrder": "normal",
+      "zOrder": "bottom_most",
       "shownInTaskbar": false,
       "focused": false,
       "resizable": false,
@@ -101,7 +101,7 @@
           "name": "default",
           "anchor": "top_left",
           "offsetX": "0px",
-          "offsetY": "8px",
+          "offsetY": "33px",
           "width": "100%",
           "height": "32px",
           "monitorSelection": {

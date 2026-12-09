@@ -14,6 +14,13 @@ window and the tiling direction; the macOS menu bar keeps the clock, battery and
 the rest. `install.sh` moves aside Zebar's own `settings.json` the first time,
 to `~/.glzr/zebar/settings.json.bak`.
 
+The bar sits one level below normal windows (`zOrder: "bottom_most"` on the
+`bar-macos` widget), so a native fullscreen window covers it. GlazeWM's top
+`outer_gap` keeps tiled windows off it, but a floating window can cover it. At
+that level macOS no longer moves the bar below the menu bar, so its `offsetY`
+of 33px is the height of the built-in display's menu bar. On a display with a
+shorter menu bar this leaves a small gap above the bar.
+
 Then open GlazeWM and grant it Accessibility (on macOS 27: Privacy & Security →
 Device Control and Data Access). If it then manages no windows, turn that toggle
 off and on again.
