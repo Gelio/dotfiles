@@ -162,6 +162,13 @@ window_rules:
       # https://github.com/koekeishiya/yabai/issues/710#issuecomment-1680564266
       - window_process: { equals: "GIMP" }
         window_title: { not_regex: "(^GNU|GIMP$)" }
+      # 1Password's prompts, such as "1Password is trying to unlock the
+      # browser extension", are titled just `1Password`. Its main window
+      # (`<account> — All Items — 1Password`) still tiles. GlazeWM on macOS
+      # treats every window as resizable, so it doesn't float fixed-size
+      # dialogs like these on its own.
+      - window_process: { equals: "1Password" }
+        window_title: { equals: "1Password" }
 
 binding_modes:
   # When enabled, the focused window can be resized via HJKL.
