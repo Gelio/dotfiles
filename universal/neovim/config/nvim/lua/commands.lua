@@ -46,9 +46,25 @@ local function register_yank_user_commands()
 		desc = "Yank file path, line numbers, and selected code to clipboard",
 	})
 
-	vim.api.nvim_create_user_command("YankQuote", function()
+	vim.api.nvim_create_user_command("YankQuote", function(opts)
 		local is_quote = function(line)
 			return line:match("^%s*>") ~= nil
+		end
+		-- Strips one level of quoting, so a nested quote keeps its inner `>`
+		local unquote = function(line)
+			return (line:gsub("^%s*> ?", "", 1))
+		end
+
+		if opts.range > 0 then
+			-- With a selection, unquote just the selected lines. Lines without
+			-- a `>` are yanked as they are.
+			local lines = vim.api.nvim_buf_get_lines(0, opts.line1 - 1, opts.line2, false)
+			for i, line in ipairs(lines) do
+				lines[i] = unquote(line)
+			end
+			vim.fn.setreg("+", table.concat(lines, "\n"))
+			vim.notify(string.format("Yanked %d quote line(s)", #lines), vim.log.levels.INFO)
+			return
 		end
 
 		local cursor_line = vim.api.nvim_win_get_cursor(0)[1]
@@ -68,19 +84,20 @@ local function register_yank_user_commands()
 
 		local lines = {}
 		for i = first, last do
-			-- Strips one level of quoting, so a nested quote keeps its inner `>`
-			lines[#lines + 1] = (all_lines[i]:gsub("^%s*> ?", "", 1))
+			lines[#lines + 1] = unquote(all_lines[i])
 		end
 
 		vim.fn.setreg("+", table.concat(lines, "\n"))
 		vim.notify(string.format("Yanked %d quote line(s)", #lines), vim.log.levels.INFO)
 	end, {
-		desc = "Yank the blockquote under the cursor to clipboard, without its > prefixes",
+		range = true,
+		desc = "Yank the blockquote under the cursor (or the selected lines) to clipboard, without its > prefixes",
 	})
 
 	-- The same keys as in the Obsidian vimrc
 	vim.keymap.set({ "n", "v" }, "<Leader>yc", ":YankCode<CR>", { desc = "Yank code context for an agent" })
 	vim.keymap.set("n", "<Leader>yq", "<cmd>YankQuote<CR>", { desc = "Yank blockquote without > prefixes" })
+	vim.keymap.set("x", "<Leader>yq", ":YankQuote<CR>", { desc = "Yank selected lines without > prefixes" })
 end
 
 function M.setup()
