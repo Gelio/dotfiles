@@ -3,19 +3,6 @@
 A list of my personal dotfiles, configuration files, and scripts that install
 various applications.
 
-The Ubuntu install scripts and i3 desktop config that lived in `ubuntu/` have
-been removed. Commit `6651c717` is the last one that changed them, so
-`git ls-tree -r --name-only 6651c717 -- ubuntu/` lists them and
-`git restore --source=6651c717 -- ubuntu/` brings them back.
-`git log -- ubuntu/` shows their history.
-
-The kitty and Ghostty configs have been removed too, since WezTerm replaced
-them. `git restore --source=df7bb4a -- universal/kitty universal/ghostty`
-brings them back, along with their `[dotfile_groups]` entries in
-`universal/mise/config/config.toml` at that commit. On a machine that linked
-them, remove the links left behind:
-`find ~/.config/kitty ~/.config/ghostty -maxdepth 0 -xtype l -delete`.
-
 ## Universal tools (mise)
 
 CLI tools and their config files are managed by [mise](https://mise.jdx.dev).
