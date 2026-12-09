@@ -63,8 +63,11 @@ vim.keymap.set("x", ">", ">gv", { desc = "Indent lines" })
 vim.keymap.set("n", "cn", "*``cgn", { desc = "Change word under cursor (repeatable forward)" })
 vim.keymap.set("n", "cN", "*``cgN", { desc = "Change word under cursor (repeatable backward)" })
 
--- Easy yanking to clipboard
-vim.keymap.set({ "n", "v" }, "<Leader>y", '"+y', { desc = "Yank to clipboard" })
+-- Easy yanking to clipboard. All clipboard yanks start with <Leader>y, see
+-- also <Leader>yc and <Leader>yq in commands.lua. Visual mode uses
+-- <Leader>yy, so <Leader>y doesn't wait to tell itself apart from those.
+vim.keymap.set("n", "<Leader>y", '"+y', { desc = "Yank to clipboard" })
+vim.keymap.set("x", "<Leader>yy", '"+y', { desc = "Yank selection to clipboard" })
 
 if vim.fn.has("mac") then
 	-- Bring back Alt-Left/Right in cmdline mode on Mac

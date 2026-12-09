@@ -17,8 +17,8 @@ function M.set_spellfile(spelllangs)
 	vim.opt.spellfile = vim.tbl_map(get_spellfile, spelllangs)
 end
 
-local function register_code_yank_user_command()
-	vim.api.nvim_create_user_command("CodeYank", function(opts)
+local function register_yank_user_commands()
+	vim.api.nvim_create_user_command("YankCode", function(opts)
 		local filepath = vim.fn.expand("%:p")
 		local ft = vim.bo.filetype
 		local lang = ft ~= "" and ft or ""
@@ -46,8 +46,41 @@ local function register_code_yank_user_command()
 		desc = "Yank file path, line numbers, and selected code to clipboard",
 	})
 
-	-- Same key as the codeyank mapping in the Obsidian vimrc
-	vim.keymap.set({ "n", "v" }, "<Leader>cy", ":CodeYank<CR>", { desc = "Yank code context for an agent" })
+	vim.api.nvim_create_user_command("YankQuote", function()
+		local is_quote = function(line)
+			return line:match("^%s*>") ~= nil
+		end
+
+		local cursor_line = vim.api.nvim_win_get_cursor(0)[1]
+		local all_lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+		if not is_quote(all_lines[cursor_line]) then
+			vim.notify("Not in a blockquote", vim.log.levels.WARN)
+			return
+		end
+
+		local first, last = cursor_line, cursor_line
+		while first > 1 and is_quote(all_lines[first - 1]) do
+			first = first - 1
+		end
+		while last < #all_lines and is_quote(all_lines[last + 1]) do
+			last = last + 1
+		end
+
+		local lines = {}
+		for i = first, last do
+			-- Strips one level of quoting, so a nested quote keeps its inner `>`
+			lines[#lines + 1] = (all_lines[i]:gsub("^%s*> ?", "", 1))
+		end
+
+		vim.fn.setreg("+", table.concat(lines, "\n"))
+		vim.notify(string.format("Yanked %d quote line(s)", #lines), vim.log.levels.INFO)
+	end, {
+		desc = "Yank the blockquote under the cursor to clipboard, without its > prefixes",
+	})
+
+	-- The same keys as in the Obsidian vimrc
+	vim.keymap.set({ "n", "v" }, "<Leader>yc", ":YankCode<CR>", { desc = "Yank code context for an agent" })
+	vim.keymap.set("n", "<Leader>yq", "<cmd>YankQuote<CR>", { desc = "Yank blockquote without > prefixes" })
 end
 
 function M.setup()
@@ -65,7 +98,7 @@ function M.setup()
 		nargs = "?",
 	})
 
-	register_code_yank_user_command()
+	register_yank_user_commands()
 end
 
 return M
