@@ -52,6 +52,40 @@ clear_stale_lock() {
   find "$wake_lock" -maxdepth 0 -mmin +1 -exec rmdir {} \; 2>/dev/null
 }
 
+# Runs "$@", stopping it if it runs longer than $1 seconds, and returns 124
+# then, like GNU timeout, which macOS lacks. Prints a line when it stops it.
+# For calls that can hang for good, such as karabiner_cli's XPC call, which
+# once blocked the main loop for 23 hours after starting during a sleep.
+run_with_timeout() {
+  local limit=$1 pid watcher status started=$SECONDS
+  shift
+  "$@" &
+  pid=$!
+  # Its own output goes nowhere, so a caller's $(...) doesn't wait for it.
+  (
+    trap 'kill "$nap" 2>/dev/null; exit 0' TERM
+    sleep "$limit" &
+    nap=$!
+    wait "$nap"
+    kill -TERM "$pid" 2>/dev/null || exit 0
+    sleep 2 &
+    nap=$!
+    wait "$nap"
+    kill -KILL "$pid" 2>/dev/null
+  ) >/dev/null 2>&1 &
+  watcher=$!
+  wait "$pid"
+  status=$?
+  kill -TERM "$watcher" 2>/dev/null
+  wait "$watcher" 2>/dev/null
+  # Killed by the watcher: SIGTERM (143) or SIGKILL (137), once time was up.
+  if ((status == 143 || status == 137)) && ((SECONDS - started >= limit)); then
+    echo "${1##*/} didn't finish within $limit seconds, stopped it"
+    return 124
+  fi
+  return "$status"
+}
+
 # Prints the path to karabiner_cli. Looked up on every write, because a
 # Karabiner-Elements upgrade can move it while this runs: 17.0 moved it into
 # the app bundle. Under launchd's minimal PATH the PATH lookup finds nothing.
@@ -77,7 +111,7 @@ set_variable() {
     echo "$cli"
     return 127
   }
-  "$cli" --set-variables "{\"glazewm_running\":$1}" 2>&1
+  run_with_timeout 5 "$cli" --set-variables "{\"glazewm_running\":$1}" 2>&1
 }
 
 app_running() {
@@ -105,7 +139,7 @@ check_tap() {
   # A wake restarts Zebar, and GlazeWM may be busy with monitor changes.
   [[ -d "$wake_lock" ]] && return 0
   # shellcheck disable=SC2046 # one argument per pid
-  out=$("$tap_check" $(pgrep -f "^$app") 2>&1)
+  out=$(run_with_timeout 5 "$tap_check" $(pgrep -f "^$app") 2>&1)
   status=$?
   case $status in
   0 | 4)
@@ -139,7 +173,7 @@ restart_app() {
   # background, in case GlazeWM is too stuck to answer; app_running counts the
   # CLI too, so the kill below covers both.
   "$app" command wm-exit >/dev/null 2>&1 &
-  local _
+  local _ out
   for _ in {1..10}; do
     app_running || break
     sleep 1
@@ -149,8 +183,10 @@ restart_app() {
     pkill -KILL -f "^$app"
     sleep 1
   fi
-  # GlazeWM's startup commands start Zebar and borders again.
-  open -a GlazeWM
+  # GlazeWM's startup commands start Zebar and borders again. open asks
+  # LaunchServices, which can stall like karabiner_cli's XPC call.
+  out=$(run_with_timeout 10 open -a GlazeWM 2>&1) ||
+    log "can't start GlazeWM (exit $?): $out"
   # The shutdown command set glazewm_running to 0 behind sync_once's back.
   written=""
 }
@@ -192,7 +228,7 @@ sync_once() {
 
 # $1: what triggered it, for the log. Returns 75 when another wake is running.
 wake() {
-  local started=$SECONDS changed_at restarted_at latest
+  local started=$SECONDS changed_at restarted_at latest out
   log "wake ($1)"
   if ! app_running; then
     log "wake: GlazeWM isn't running, nothing to do"
@@ -246,7 +282,8 @@ wake() {
   # exited meanwhile.
   if app_running; then
     log "wake: restarting Zebar"
-    open -a Zebar
+    out=$(run_with_timeout 10 open -a Zebar 2>&1) ||
+      log "wake: can't start Zebar (exit $?): $out"
   else
     log "wake: GlazeWM exited meanwhile, not restarting Zebar"
   fi
