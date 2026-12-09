@@ -81,6 +81,15 @@ config.key_tables = {
 				patterns = { "[\\w@./~?&=%+#-]{3,}" },
 			}),
 		},
+		-- WORDs like Vim's W: anything between whitespace, such as src/app.ts:42:7.
+		-- An uppercase key implies Shift, so this doesn't clash with w
+		{
+			key = "W",
+			action = act.QuickSelectArgs({
+				label = "copy WORD",
+				patterns = { "\\S{3,}" },
+			}),
+		},
 		-- ctrl+shift+p was the command palette before it became the hints prefix
 		{ key = "p", action = act.ActivateCommandPalette },
 	},
@@ -124,6 +133,32 @@ end
 if is_windows then
 	-- Open the default WSL distro in its home directory
 	config.default_prog = { "wsl.exe", "--cd", "~" }
+end
+
+-- Machine-local changes, outside the repo. The file returns a function that
+-- changes config, for example:
+--   return function(config, wezterm)
+--     table.insert(config.key_tables.hints, { key = "u", action = ... })
+--   end
+local local_dir = (os.getenv("XDG_CONFIG_HOME") or (wezterm.home_dir .. "/.config")) .. "/dotfiles/local"
+local local_config = local_dir .. "/.config/wezterm/wezterm.lua"
+-- Edits reload the config. WezTerm can't watch a file that doesn't exist yet,
+-- so after creating it, reload once with ctrl+shift+r
+wezterm.add_to_config_reload_watch_list(local_config)
+local file = io.open(local_config, "r")
+if file then
+	file:close()
+	-- An error there would make WezTerm drop the whole config for its defaults,
+	-- so the shared config stays, and the error shows in a notification
+	local ok, err = pcall(function()
+		dofile(local_config)(config, wezterm)
+	end)
+	if not ok then
+		wezterm.log_error("local config: " .. tostring(err))
+		wezterm.on("window-config-reloaded", function(window)
+			window:toast_notification("WezTerm local config", tostring(err), nil, 10000)
+		end)
+	end
 end
 
 return config

@@ -29,15 +29,39 @@ fi
   read -r cwd
   read -r ctx_used
   read -r ctx_size
+  read -r ctx_pct
+  read -r ctx_window
   read -r five_hour
   read -r seven_day
   read -r duration_ms
 } < <(jq -r '
+    # used_percentage is against the auto-compact window, which the JSON
+    # does not give (400k by default on 1M models, but /autocompact or
+    # --autocompact can set another). Prints the percentage, then the window
+    # that gives back that percentage: the full window or 400k when just one
+    # does, else, from 10%, tokens * 100 / percentage rounded to 50k, else
+    # nothing. Without used_percentage, both are against the full window.
+    def context_window_used:
+      (.total_input_tokens // null) as $t
+      | (.context_window_size // 0) as $full
+      | .used_percentage as $p
+      | if $t == null or $full <= 0 then "", ""
+        elif $p == null then ($t * 100 / $full | floor), $full
+        else
+          ([$full, 400000] | unique
+            | map(select(. <= $full and (($t * 100 / . - $p) | fabs) <= 0.5))) as $fits
+          | ($p | round),
+            (if ($fits | length) == 1 then $fits[0]
+             elif ($fits | length) == 0 and $p >= 10 then
+               ($t * 100 / $p / 50000 | round * 50000) | if . > 0 then . else "" end
+             else "" end)
+        end;
     .model.display_name // .model.id // "",
     .effort.level // "",
     .workspace.current_dir // .cwd // "",
     .context_window.total_input_tokens // "",
     .context_window.context_window_size // "",
+    (.context_window // {} | context_window_used),
     (.rate_limits.five_hour.used_percentage // "" | if . == "" then . else floor end),
     (.rate_limits.seven_day.used_percentage // "" | if . == "" then . else floor end),
     (.cost.total_duration_ms // "" | if . == "" then . else floor end)
@@ -110,7 +134,9 @@ usage_color() {
 }
 
 # Bands by token count keep long conversations under about 200k tokens even
-# on a 1M window; on a small window, 80% full is red too.
+# on a 1M window; on a small window, 80% full is red too. They follow how well
+# the model works with that much context, so they stay on the model's full
+# window, whatever the auto-compact window is.
 context_color() {
   local used=$1 size=$2 band=0
   if ((used >= 250000 || used * 100 >= size * 80)); then
@@ -162,9 +188,10 @@ if [[ -n "$cwd" ]]; then
   sections+=("$cwd_section")
 fi
 
-if [[ -n "$ctx_used" && -n "$ctx_size" ]] && ((ctx_size > 0)); then
-  ctx_pct=$((ctx_used * 100 / ctx_size))
-  sections+=("$(context_color "$ctx_used" "$ctx_size")$((ctx_used / 1000))k/$((ctx_size / 1000))k ${ctx_pct}%${reset}")
+if [[ -n "$ctx_used" && -n "$ctx_pct" ]]; then
+  ctx_text="$((ctx_used / 1000))k"
+  [[ -n "$ctx_window" ]] && ctx_text+="/$((ctx_window / 1000))k"
+  sections+=("$(context_color "$ctx_used" "$ctx_size")${ctx_text} ${ctx_pct}%${reset}")
 fi
 
 limits=()
