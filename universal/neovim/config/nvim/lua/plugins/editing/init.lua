@@ -117,26 +117,39 @@ return {
 				mode = { "x", "n" },
 				desc = "Apply a refactor",
 			},
+			-- NOTE: the debug functions return operators, hence `expr`
 			{
 				"<leader>rp",
 				function()
-					require("refactoring").debug.printf({ below = false })
+					return require("refactoring.debug").print_loc({ output_location = "above" })
 				end,
+				expr = true,
 				desc = "Insert debug print",
 			},
 			{
 				"<leader>rv",
 				function()
-					require("refactoring").debug.print_var({ below = true })
+					return require("refactoring.debug").print_var({ output_location = "below" }) .. "iw"
 				end,
-				mode = { "x", "n" },
+				expr = true,
+				desc = "Insert variable debug print",
+			},
+			{
+				"<leader>rv",
+				function()
+					return require("refactoring.debug").print_var({ output_location = "below" })
+				end,
+				mode = "x",
+				expr = true,
 				desc = "Insert variable debug print",
 			},
 			{
 				"<leader>rc",
 				function()
-					require("refactoring").debug.cleanup()
+					-- The whole buffer
+					return "gg" .. require("refactoring.debug").cleanup({ restore_view = true }) .. "G"
 				end,
+				expr = true,
 				desc = "Clean debug prints",
 			},
 		},
