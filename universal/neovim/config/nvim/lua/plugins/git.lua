@@ -91,6 +91,16 @@ return {
 				},
 			})
 
+			-- The panels pad their lines with spaces, which 'listchars' shows as dots
+			vim.api.nvim_create_autocmd("BufWinEnter", {
+				group = vim.api.nvim_create_augroup("CodeDiffPanels", { clear = true }),
+				callback = function(event)
+					if vim.startswith(vim.bo[event.buf].filetype, "codediff-") then
+						vim.opt_local.list = false
+					end
+				end,
+			})
+
 			vim.api.nvim_create_user_command("CodeDiffToggleWhitespace", function()
 				local config = require("codediff.config")
 				config.options.diff.ignore_trim_whitespace = not config.options.diff.ignore_trim_whitespace
