@@ -21,6 +21,22 @@ runs:
         path: ~/neovim-pinned
         key: ${{ steps.pin.outputs.build-key }}
 
+    # Neovim builds its terminal library (libghostty-vt) with Zig 0.17.x
+    - name: Install Zig
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VERSION: 0.17.1
+        SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+      run: |
+        archive="$RUNNER_TEMP/zig.tar.xz"
+        curl --fail --silent --show-error --location --output "$archive" \
+          "https://ziglang.org/download/$VERSION/zig-x86_64-linux-$VERSION.tar.xz"
+        echo "$SHA256  $archive" | sha256sum --check
+        mkdir -p "$RUNNER_TEMP/zig"
+        tar --extract --file "$archive" --directory "$RUNNER_TEMP/zig" --strip-components 1
+        echo "$RUNNER_TEMP/zig" >>"$GITHUB_PATH"
+
     - name: Build Neovim
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash

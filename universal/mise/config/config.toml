@@ -22,6 +22,9 @@ tmux = "latest"
 gh = "latest"
 # Neovim builds treesitter parsers with it
 tree-sitter = "latest"
+# Builds Neovim's terminal library in universal/neovim/install.sh. Neovim's
+# BUILD.md asks for 0.17.x, and other minor versions don't work.
+zig = "0.17"
 # git.gitconfig sets `pager = delta`, so git breaks without it
 delta = "latest"
 

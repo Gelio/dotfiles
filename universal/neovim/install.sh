@@ -30,6 +30,9 @@ while :; do
 done
 
 function main {
+  # Before touching the clone, so that a machine without Zig keeps its build
+  check_zig
+
   mkdir -p ~/.local
   pushd ~/.local >/dev/null
   if [[ -d neovim ]]; then
@@ -74,6 +77,19 @@ function main {
   echo "* Stowing config files"
   ./stow.sh
   echo "* Done"
+}
+
+# Neovim builds its terminal library (libghostty-vt) with Zig. Outside
+# install_build_prerequisites, because that only runs on the first clone.
+function check_zig {
+  local version
+  version="$(zig version 2>/dev/null)" || version="not found"
+  if [[ "$version" != 0.17.* ]]; then
+    echo "Building Neovim needs Zig 0.17.x on PATH (zig: $version)." >&2
+    echo "universal/mise/config/config.toml pins it, so run \`mise install zig\`" >&2
+    echo "and try again in a new shell." >&2
+    exit 1
+  fi
 }
 
 function install_runtime_prerequisites {
