@@ -22,8 +22,13 @@ end
 local vtsls_root_dir = vim.lsp.config.vtsls.root_dir
 
 vim.lsp.config("vtsls", {
-	-- NOTE: vtsls uses the same VS Code settings as the native server
-	settings = vim.lsp.config.tsgo.settings,
+	-- NOTE: the same inlay hints as the native server. It reads them from the
+	-- `js/ts` section, but vtsls only knows the older `typescript` one.
+	settings = {
+		typescript = {
+			inlayHints = vim.lsp.config.tsc.settings["js/ts"].inlayHints,
+		},
+	},
 
 	root_dir = function(bufnr, on_dir)
 		local typescript_root = find_typescript_root(bufnr)
@@ -35,9 +40,8 @@ vim.lsp.config("vtsls", {
 	end,
 })
 
-vim.lsp.config("tsgo", {
+vim.lsp.config("tsc", {
 	cmd = function(dispatchers, config)
-		-- NOTE: TypeScript 7 installs the native binary as `tsc`, not `tsgo`
 		local tsc = vim.fs.joinpath(config.root_dir, "node_modules/.bin/tsc")
 		return vim.lsp.rpc.start({ tsc, "--lsp", "--stdio" }, dispatchers)
 	end,
@@ -51,5 +55,5 @@ vim.lsp.config("tsgo", {
 })
 
 -- NOTE: enabled here instead of in the list of servers in lsp/init.lua so that
--- Mason does not install a global tsgo. The project's TypeScript is used.
-vim.lsp.enable("tsgo")
+-- Mason does not install a global one. The project's TypeScript is used.
+vim.lsp.enable("tsc")

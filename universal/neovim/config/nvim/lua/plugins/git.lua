@@ -93,15 +93,13 @@ return {
 
 			vim.api.nvim_create_user_command("CodeDiffToggleWhitespace", function()
 				local config = require("codediff.config")
-				local auto_refresh = require("codediff.ui.auto_refresh")
-				local lifecycle = require("codediff.ui.lifecycle")
-
 				config.options.diff.ignore_trim_whitespace = not config.options.diff.ignore_trim_whitespace
 
 				local tabpage = vim.api.nvim_get_current_tabpage()
-				local session = lifecycle.get_session(tabpage)
-				if session then
-					auto_refresh.trigger(session.modified_bufnr)
+				if require("codediff").get_session(tabpage) then
+					-- NOTE: the public `refresh()` skips rendering when the files
+					-- haven't changed, so it wouldn't pick up the new option.
+					require("codediff.ui.refresh").request(tabpage, { render = true })
 				end
 
 				vim.notify(
