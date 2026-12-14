@@ -40,6 +40,12 @@ return {
 							end
 
 							nvim_lint.try_lint()
+
+							-- The yaml filetype covers more than workflows
+							local is_workflow = vim.api.nvim_buf_get_name(0):match("/%.github/workflows/")
+							if is_workflow and vim.fn.executable("jactionlint") == 1 then
+								nvim_lint.try_lint("jactionlint")
+							end
 						end,
 					})
 				end,
