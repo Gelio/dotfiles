@@ -1,0 +1,89 @@
+"""Tests for stowed-wsl/.local/bin/claude-keep-awake: which hook events keep
+Windows awake, and when a lease ends.
+
+Run with `mise run test`. Nothing here starts a Windows program.
+"""
+
+import importlib.machinery
+import importlib.util
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent / "stowed-wsl/.local/bin/claude-keep-awake"
+loader = importlib.machinery.SourceFileLoader("claude_keep_awake", str(SCRIPT))
+loader.set_data = lambda *args, **kwargs: None  # no .pyc next to the script
+keep_awake = importlib.util.module_from_spec(
+    importlib.util.spec_from_loader(loader.name, loader)
+)
+loader.exec_module(keep_awake)
+
+NOW = 1_000_000.0
+TASK = {"id": "1", "type": "shell", "status": "running"}
+
+
+class LeaseTest(unittest.TestCase):
+    def setUp(self):
+        self._dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self._dir.cleanup)
+        self.dir = Path(self._dir.name)
+
+    def send(self, name: str, session="a", pid=None, **fields) -> None:
+        event = {"hook_event_name": name, "session_id": session, **fields}
+        keep_awake.record(event, self.dir, NOW, pid)
+
+    def awake(self, after: float = 1) -> bool:
+        return keep_awake.has_lease(self.dir, NOW + after)
+
+    def test_awake_during_a_turn(self):
+        self.assertFalse(self.awake())
+        self.send("UserPromptSubmit")
+        self.assertTrue(self.awake())
+
+    def test_turn_end_releases(self):
+        for event in (
+            {"name": "Stop", "background_tasks": [], "session_crons": []},
+            {"name": "Interrupt"},
+            {"name": "SessionEnd"},
+            {"name": "StopFailure", "error": "server_error"},
+        ):
+            with self.subTest(event=event):
+                self.send("UserPromptSubmit")
+                self.send(**event)
+                self.assertFalse(self.awake())
+
+    def test_background_work_holds_for_a_while(self):
+        self.send("Stop", background_tasks=[TASK])
+        self.assertTrue(self.awake())
+        self.assertFalse(self.awake(after=keep_awake.BACKGROUND_LEASE))
+
+    def test_usage_limit_holds_until_the_window_resets(self):
+        self.send("StopFailure", error="rate_limit")
+        self.assertTrue(self.awake(after=5 * keep_awake.HOUR))
+        self.assertFalse(self.awake(after=6 * keep_awake.HOUR))
+
+    def test_one_session_ending_keeps_the_other(self):
+        self.send("UserPromptSubmit", session="a")
+        self.send("UserPromptSubmit", session="b")
+        self.send("Stop", session="a")
+        self.assertTrue(self.awake())
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
+    def test_lease_ends_with_its_process(self):
+        self.send("UserPromptSubmit", pid=os.getpid())
+        self.assertTrue(self.awake())
+        lease = next(self.dir.glob("*.lease"))
+        lease.write_text(
+            f'{{"expires": {NOW + 100}, "pid": {os.getpid()}, "start": "0"}}'
+        )
+        self.assertFalse(self.awake())
+
+    def test_off_file(self):
+        self.send("UserPromptSubmit")
+        (self.dir / "off").touch()
+        self.assertFalse(self.awake())
+
+
+if __name__ == "__main__":
+    unittest.main()

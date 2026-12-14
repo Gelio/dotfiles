@@ -35,6 +35,7 @@ description = "Run the Python unit tests"
 run = [
   "python3 -m unittest discover --start-directory universal/mise --top-level-directory universal/mise",
   "python3 -m unittest discover --start-directory universal/agents --top-level-directory universal/agents",
+  "python3 -m unittest discover --start-directory windows --top-level-directory windows",
 ]
 
 [tasks."hooks:install"]
