@@ -39,6 +39,16 @@ return {
 					return str
 				end
 			end
+			---Number of multicursors (added with Q), so that follow mode isn't left
+			---on by accident
+			local function multicursors()
+				local ns = vim.api.nvim_create_namespace("nvim.multicursor")
+				local count = #vim.api.nvim_buf_get_extmarks(0, ns, 0, -1, {})
+				if count == 0 then
+					return ""
+				end
+				return count .. " cursors" .. (vim.bo.follow and " (follow)" or "")
+			end
 			local filename_section = {
 				"filename",
 				path = 1, -- NOTE: show relative file path
@@ -82,6 +92,7 @@ return {
 						filename_section,
 					},
 					lualine_x = {
+						multicursors,
 						{
 							"diagnostics",
 							sources = { "nvim_diagnostic" },
