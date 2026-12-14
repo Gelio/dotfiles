@@ -71,7 +71,10 @@ return {
 
 	{
 		"MeanderingProgrammer/render-markdown.nvim",
-		opts = {},
+		opts = {
+			-- Lines between rows, because long cells wrap
+			pipe_table = { grid = true },
+		},
 		dependencies = { "nvim-treesitter/nvim-treesitter", "nvim-tree/nvim-web-devicons" },
 	},
 
