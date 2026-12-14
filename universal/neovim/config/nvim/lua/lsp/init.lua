@@ -32,6 +32,13 @@ vim.lsp.config("clangd", {
 
 vim.lsp.enable(enabled_lsp_clients)
 
+-- Part of mise itself, so it isn't in lsp.tools, which Mason installs from.
+-- taplo already covers the features turned off here.
+vim.lsp.config("mise", {
+	init_options = { formatting = false, hover = false, completion = false },
+})
+vim.lsp.enable("mise")
+
 require("lsp.typescript")
 
 ---@return string[]
@@ -81,6 +88,15 @@ vim.keymap.set("n", "<Leader>d", function()
 	vim.diagnostic.open_float()
 end, {
 	desc = "Show diagnostics for current line",
+})
+
+vim.keymap.set("n", "<Leader>D", function()
+	local enabled = vim.diagnostic.config().virtual_lines
+	vim.diagnostic.config({
+		virtual_lines = not enabled and { current_line = true, source = "if_many" } or false,
+	})
+end, {
+	desc = "Toggle diagnostics below the current line",
 })
 
 utils.setup_document_highlight()
