@@ -36,3 +36,16 @@ and Windows Terminal.
 - `glazewm-gather-workspaces`: puts GlazeWM's workspaces back on the right
   monitors after Windows drops the external ones during sleep or lock. GlazeWM
   runs it from Alt+Shift+G.
+- `claude-keep-awake`: keeps Windows awake while Claude Code works, through the
+  hooks in `universal/agents/settings-partial.json`. It lets go when the turn
+  ends, unless background work is running or the session waits for a usage limit
+  to reset. `touch ~/.cache/claude-keep-awake/off` turns it off.
+
+```bash
+./pause-updates.sh  # asks for administrator rights once
+```
+
+Lets `claude-keep-awake` pause Windows Update too, so it can't restart Windows
+while Claude works. Each pause lasts 3 hours and is renewed every hour, so
+updates install once Claude has been idle for that long.
+`./pause-updates.sh remove` undoes it.
