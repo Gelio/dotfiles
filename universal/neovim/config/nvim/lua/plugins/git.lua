@@ -35,6 +35,10 @@ return {
 	{
 		"lewis6991/gitsigns.nvim",
 		event = { "BufReadPre", "BufNewFile" },
+		cmd = "Gitsigns",
+		keys = {
+			{ "<Leader>hD", "<cmd>Gitsigns diff<CR>", desc = "Diff the repository (gu toggles inline)" },
+		},
 		config = function()
 			local gitsigns = require("gitsigns")
 			gitsigns.setup({
@@ -75,7 +79,10 @@ return {
 					map("n", "<Leader>hR", gitsigns.reset_buffer, "Reset changes in buffer")
 					map("n", "<Leader>hp", gitsigns.preview_hunk, "Preview hunk")
 					map("n", "<Leader>hi", gitsigns.preview_hunk_inline, "Preview hunk inline")
-					map("n", "<Leader>hd", gitsigns.diffthis, "Diff this hunk")
+					map("n", "<Leader>hd", gitsigns.diffthis, "Diff this file")
+					map("n", "<Leader>hu", function()
+						gitsigns.diffthis(nil, { unified = true })
+					end, "Diff this file inline")
 				end,
 			})
 		end,
@@ -88,6 +95,11 @@ return {
 			require("codediff").setup({
 				diff = {
 					compute_moves = true,
+					gutter_signs = {}, -- on, with the default signs
+				},
+				explorer = {
+					-- Can stay open while an agent works, and fills in as files change
+					open_on_empty = true,
 				},
 			})
 
