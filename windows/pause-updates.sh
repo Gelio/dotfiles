@@ -4,8 +4,9 @@
 # can't restart Windows then, and they resume by themselves afterwards.
 #
 # Pausing writes to HKLM, which needs administrator rights. This script asks for
-# them once (UAC); the registered task then runs without asking. What it runs is
-# fixed here, so starting it can do nothing but pause updates.
+# them once (UAC); the registered task then runs without asking. It runs as
+# SYSTEM, so nothing in the user's environment can change what it does, and the
+# user may only read and start it.
 #
 #   ./pause-updates.sh           # register
 #   ./pause-updates.sh remove    # unregister
@@ -34,14 +35,26 @@ foreach ($name in 'PauseUpdatesExpiryTime', 'PauseFeatureUpdatesEndTime', 'Pause
 EOF
 )
 
-# conhost --headless keeps a console window from flashing up every hour
+# Windows programs can't start in a WSL directory without a warning
+cd /mnt/c
+user_sid=$(powershell.exe -NoProfile -Command \
+  '[Security.Principal.WindowsIdentity]::GetCurrent().User.Value' | tr -d '\r')
+[[ "$user_sid" =~ ^S-1-[0-9-]+$ ]] || {
+  echo "Unexpected user SID: $user_sid" >&2
+  exit 1
+}
+
 register=$(
   encode <<EOF
-\$action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument '--headless powershell.exe -NoProfile -NonInteractive -EncodedCommand $pause'
-\$user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-\$principal = New-ScheduledTaskPrincipal -UserId \$user -LogonType Interactive -RunLevel Highest
+\$ErrorActionPreference = 'Stop'
+\$action = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument '-NoProfile -NonInteractive -EncodedCommand $pause'
+\$principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
 \$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-Register-ScheduledTask -Force -TaskPath '\\dotfiles\\' -TaskName 'PauseUpdates' -Action \$action -Principal \$principal -Settings \$settings
+Register-ScheduledTask -Force -TaskPath '\dotfiles\' -TaskName 'PauseUpdates' -Action \$action -Principal \$principal -Settings \$settings
+\$service = New-Object -ComObject Schedule.Service
+\$service.Connect()
+\$task = \$service.GetFolder('\dotfiles').GetTask('PauseUpdates')
+\$task.SetSecurityDescriptor('D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;GRGX;;;$user_sid)', 0)
 EOF
 )
 unregister=$(
@@ -59,8 +72,6 @@ remove) command=$unregister ;;
   ;;
 esac
 
-# Windows programs can't start in a WSL directory without a warning
-cd /mnt/c
 powershell.exe -NoProfile -Command \
   "exit (Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-EncodedCommand','$command').ExitCode"
 echo "Done"
