@@ -10,14 +10,15 @@ if is_macos then
 	config.font_dirs = { wezterm.home_dir .. "/Library/Fonts" }
 end
 config.font = wezterm.font("JetBrainsMono Nerd Font Mono")
-config.font_size = 13.0
+-- Windows draws the same point size larger than macOS does
+config.font_size = is_windows and 12.0 or 13.0
 -- Make the underline thicker to better see contexts in Neovim
 config.underline_thickness = "125%"
 -- The command palette and CharSelect default to the window frame font (Roboto otherwise)
 config.window_frame = { font = config.font }
 -- Both default to 14, larger than the terminal text
-config.command_palette_font_size = 13.0
-config.char_select_font_size = 13.0
+config.command_palette_font_size = config.font_size
+config.char_select_font_size = config.font_size
 
 config.color_scheme = "Catppuccin Mocha"
 local scheme = wezterm.color.get_builtin_schemes()[config.color_scheme]
