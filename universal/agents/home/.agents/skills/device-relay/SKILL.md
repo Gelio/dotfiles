@@ -1,15 +1,15 @@
 ---
-name: share-to-relay
-description: Work with relay, the issues repo the user's devices share. Use when the user mentions relay, wants to save a link for later or send a note or request to another of their machines, or asks what to read or what is waiting from their other devices.
+name: device-relay
+description: Work with relay, the issues repo the user's devices share (not Relay, the GraphQL library). Use when the user wants to add to, list or read from their relay, to save a link for later or send a note or request to another of their machines, or asks what to read or what is waiting from their other devices.
 ---
 
-# Relay
+# Device relay
 
 The user's devices share one private GitHub repo, where each issue is one shared item: open means unread or not done, closed means read or done. Links have the `link` label; notes and requests don't.
 
 ## Config
 
-Read `~/.config/dotfiles/local/share-to-relay.json` (under `$XDG_CONFIG_HOME` instead of `~/.config` when set):
+Read `~/.config/dotfiles/local/device-relay.json` (under `$XDG_CONFIG_HOME` instead of `~/.config` when set):
 
 ```json
 { "repo": "<owner>/<name>", "source_label": "from:desktop" }
