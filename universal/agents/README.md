@@ -61,8 +61,8 @@ overlay entries as known. `review-settings.py` can also move a live entry into
 the overlay (`[l]ocal`). Deleting an entry from an overlay doesn't delete it
 from the live file, as with a partial.
 
-The `share-to-relay` skill reads the repo it creates issues in, and the label
-for this machine, from `~/.config/dotfiles/local/share-to-relay.json`:
+The `share-to-relay` skill reads the repo it shares to and reads from, and the
+label for this machine, from `~/.config/dotfiles/local/share-to-relay.json`:
 
 ```json
 { "repo": "<owner>/<name>", "source_label": "from:desktop" }
