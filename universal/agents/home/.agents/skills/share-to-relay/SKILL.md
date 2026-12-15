@@ -1,15 +1,15 @@
 ---
-name: share-to-devices
+name: share-to-relay
 description: Share something with the user's other devices through relay, their shared issues repo. Use when the user mentions relay, or wants to save a link to read later or send a note or request to another of their machines.
 ---
 
-# Share to devices
+# Share to relay
 
 The user's devices share one private GitHub repo, where each issue is one shared item: open means unread or not done, closed means read or done.
 
 ## Config
 
-Read `~/.config/dotfiles/local/share-to-devices.json` (under `$XDG_CONFIG_HOME` instead of `~/.config` when set):
+Read `~/.config/dotfiles/local/share-to-relay.json` (under `$XDG_CONFIG_HOME` instead of `~/.config` when set):
 
 ```json
 { "repo": "<owner>/<name>", "source_label": "from:desktop" }
