@@ -19,18 +19,28 @@ The full repo name is machine-local: keep it out of files, commits and PRs in ot
 
 ## Share
 
-1. Write the body to a temporary file, in its own call.
+1. **Link:** check that it isn't saved already. List every saved link, as a single plain command, and look for the same page yourself, ignoring tracking parameters, the `#fragment` and `www.`. Keep the URL out of the command: it can hold quotes or `$(…)`.
+
+   ```bash
+   gh issue list --repo <repo> --state all --label link --limit 1000 --json number,state,body --jq '.[] | "#\(.number) \(.state) \(.body)"'
+   ```
+
+   - An open one: don't create another; reply with its URL.
+   - Only closed ones: the user read it before. Tell them which, and create a new one only if they want it again.
+
+   A workflow in the repo closes duplicates of open links anyway, so a miss here only costs a closed issue.
+2. Write the body to a temporary file, in its own call.
    - **Link:** the URL alone. The title is the page's title, or the URL when you don't know it.
    - **Note or request:** what the reader needs to act without this session. They are on another machine, so paths and state from this one mean nothing to them unless you include the content. The title says what to do or know.
-2. Show the user the title and body first if either holds something they didn't give you for sharing, such as work code, names or internal links: the issue is readable on every device, personal and work.
-3. Create it, as a single plain command with the config's values filled in. Add `--label link` for a link only.
+3. Show the user the title and body first if either holds something they didn't give you for sharing, such as work code, names or internal links: the issue is readable on every device, personal and work.
+4. Create it, as a single plain command with the config's values filled in. Add `--label link` for a link only.
 
    ```bash
    gh issue create --repo <repo> --title '<title>' --body-file <file> --label <source_label>
    ```
 
    If a label doesn't exist, create it with `gh label create <label> --repo <repo>` and retry.
-4. Reply with the issue's URL.
+5. Reply with the issue's URL.
 
 ## Read
 
