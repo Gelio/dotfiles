@@ -19,10 +19,10 @@ The full repo name is machine-local: keep it out of files, commits and PRs in ot
 
 ## Share
 
-1. **Link:** check that it isn't saved already, as a single plain command. Match on the URL without its query and `#fragment`, so a copy with tracking parameters shows up too, then judge which results are the same page.
+1. **Link:** check that it isn't saved already. List every saved link, as a single plain command, and look for the same page yourself, ignoring tracking parameters, the `#fragment` and `www.`. Keep the URL out of the command: it can hold quotes or `$(…)`.
 
    ```bash
-   gh issue list --repo <repo> --state all --label link --limit 1000 --json number,title,state,url,body --jq '.[] | select(.body | contains("<url without query and fragment>"))'
+   gh issue list --repo <repo> --state all --label link --limit 1000 --json number,state,body --jq '.[] | "#\(.number) \(.state) \(.body)"'
    ```
 
    - An open one: don't create another; reply with its URL.
