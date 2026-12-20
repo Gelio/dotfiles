@@ -29,17 +29,17 @@ The full repo name is machine-local: keep it out of files, commits and PRs in ot
    - Only closed ones: the user read it before. Tell them which, and create a new one only if they want it again.
 
    A workflow in the repo closes duplicates of open links anyway, so a miss here only costs a closed issue.
-2. Write the body to a temporary file, in its own call.
-   - **Link:** the URL alone. The title is the page's title, or the URL when you don't know it.
-   - **Note or request:** what the reader needs to act without this session. They are on another machine, so paths and state from this one mean nothing to them unless you include the content. The title says what to do or know.
+2. Write the title and the body to two temporary files, each in its own call. Keep both out of the command: a title like "What's new" breaks shell quoting. Write the title on one line, with no trailing newline.
+   - **Link:** the body is the URL alone. The title is the page's title, or the URL when you don't know it.
+   - **Note or request:** the body is what the reader needs to act without this session. They are on another machine, so paths and state from this one mean nothing to them unless you include the content. The title says what to do or know.
 3. Show the user the title and body first if either holds something they didn't give you for sharing, such as work code, names or internal links: the issue is readable on every device, personal and work.
-4. Create it, as a single plain command with the config's values filled in. Add `--label link` for a link only.
+4. Create it, as a single plain command with the config's values filled in. Add `-f 'labels[]=link'` for a link only.
 
    ```bash
-   gh issue create --repo <repo> --title '<title>' --body-file <file> --label <source_label>
+   gh api repos/<repo>/issues -F title=@<title_file> -F body=@<body_file> -f 'labels[]=<source_label>' --jq .html_url
    ```
 
-   If a label doesn't exist, create it with `gh label create <label> --repo <repo>` and retry.
+   If it fails on a missing label, create it with `gh label create <label> --repo <repo>` and retry.
 5. Reply with the issue's URL.
 
 ## Read
