@@ -45,6 +45,8 @@ if [[ "$old_fingerprint" == "$fingerprint" ]]; then
   echo "#$issue already lists these findings"
   exit 0
 fi
-gh issue edit "$issue" --repo "$repo" --body-file "$body_file"
+# Comment before the edit stores the new fingerprint, so a failed comment is
+# posted again by the next run instead of never
 gh issue comment "$issue" --repo "$repo" --body "The findings changed in the [latest audit]($run_url). The description above lists them now."
+gh issue edit "$issue" --repo "$repo" --body-file "$body_file"
 echo "Updated #$issue"

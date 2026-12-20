@@ -13,8 +13,10 @@ on:
 permissions:
   contents: read
 
+# Cancels a pull request's older runs. Other runs share one group and queue,
+# so two of them can't both find no issue and open one each.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || 'issue' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # bash, unlike the default shell, runs with pipefail
@@ -73,7 +75,7 @@ jobs:
             echo "::error::mise audit exited $code with no findings"
             exit 1
           fi
-          ci/mise-audit-render.sh "$report" >>"$GITHUB_STEP_SUMMARY"
+          ci/mise-audit-render.sh "$report" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "report=$(jq -c . "$report")" >>"$GITHUB_OUTPUT"
 
   issue:
