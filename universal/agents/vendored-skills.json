@@ -29,11 +29,6 @@
     "path": "skills/engineering/grill-with-docs",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
-  "grilling": {
-    "repo": "mattpocock/skills",
-    "path": "skills/productivity/grilling",
-    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
-  },
   "improve-codebase-architecture": {
     "repo": "mattpocock/skills",
     "path": "skills/engineering/improve-codebase-architecture",

@@ -21,3 +21,24 @@ manifest = "git"
 "~/.claude/settings.json/shared" = { source = "../../agents/settings-partial.json.tera", template = "tera", merge = true }
 "~/.codex/hooks.json/shared" = { source = "../../agents/codex-hooks-partial.json.tera", template = "tera", merge = true }
 "~/.codex/config.toml/shared" = { source = "../../agents/codex-config-partial.toml.tera", template = "tera", merge = true }
+
+# Third-party skills that mise fetches instead of copies in this repo (trial:
+# the others are still in agents/vendored-skills.json). [skills] is
+# experimental. Each `ref` is a full commit, which mise never moves, so every
+# machine gets the same files without a global mise.lock, which would also
+# lock every tool above. To update one, change its `ref`.
+[settings]
+experimental = true
+
+[settings.skills]
+# Codex reads ~/.agents/skills and Claude Code ~/.claude/skills
+global_dirs = [".agents/skills", ".claude/skills"]
+# Link after `mise install` and `mise upgrade`, and remove links to skills
+# that are no longer declared
+auto_sync = true
+prune = true
+
+[skills.grilling]
+source = "github:mattpocock/skills"
+path = "skills/productivity/grilling"
+ref = "fe3b143d813e0d9f0b22531e4e4c5f239745d643"

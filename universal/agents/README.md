@@ -87,7 +87,7 @@ installing them needs nothing beyond the mise apply above.
 
 ```bash
 ./update-skills.py --latest            # move every pin to upstream's latest commit
-./update-skills.py --latest grilling   # just one skill
+./update-skills.py --latest pr         # just one skill
 ./update-skills.py                     # re-copy at the pinned commits
 ```
 
@@ -97,6 +97,22 @@ and any local edits the update overwrote. A new skill needs a manifest entry
 script then prints the `.oxfmtrc.jsonc` line that keeps upstream's formatting.
 To customize a vendored skill, fork it: drop its manifest entry and keep the
 upstream credit in its `metadata.credits`.
+
+## Skills mise fetches (trial)
+
+`grilling` is declared under `[skills]` in `mise/config/config.ai.toml`
+instead. mise fetches it on `mise install` (and the tools phase of
+`bootstrap.sh`), keeps it read-only in its data directory and links it into
+`~/.agents/skills` and `~/.claude/skills`, next to mise's own `mise` skill.
+Nothing is copied into this repo.
+
+Its `ref` is a full commit, so `mise upgrade` and `mise skills upgrade` leave
+it alone. To update it, review upstream's changes between the two commits on
+GitHub, set the new `ref`, and run `mise install`.
+
+To change such a skill without forking it, add `patches` (unified diffs) or
+`frontmatter` to its entry; see mise's
+[skills docs](https://mise.jdx.dev/dev-tools/packslip-resources.html#patching-skills).
 
 ### Moving off `npx skills`
 
