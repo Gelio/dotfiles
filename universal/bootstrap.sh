@@ -61,7 +61,8 @@ if $dry_run; then
 fi
 
 # Pinned mise release, installed only when mise is missing. Afterwards
-# `mise self-update` upgrades it. Hashes come from the release's SHASUMS256.txt:
+# `mise self-update` upgrades it, which this script also runs when mise is
+# older than the pin. Hashes come from the release's SHASUMS256.txt:
 # https://github.com/jdx/mise/releases/download/v<version>/SHASUMS256.txt
 mise_version="2026.12.12"
 
@@ -119,10 +120,23 @@ if ! command -v mise >/dev/null; then
 fi
 
 # [dotfile_groups] and `merge` dotfile entries need at least the pinned version.
-installed_version="$(mise --version | cut -d' ' -f1)"
-if [[ "$(printf '%s\n' "$mise_version" "$installed_version" | sort -V | head -1)" != "$mise_version" ]]; then
-  echo "> mise $installed_version is older than $mise_version. Run 'mise self-update' and re-run." >&2
-  exit 1
+function mise_is_older {
+  installed_version="$(mise --version | cut -d' ' -f1)"
+  [[ "$(printf '%s\n' "$mise_version" "$installed_version" | sort -V | head -1)" != "$mise_version" ]]
+}
+
+if mise_is_older; then
+  if $dry_run; then
+    echo "> mise $installed_version is older than $mise_version. Run without --dry-run to update it, or run 'mise self-update'." >&2
+    exit 1
+  fi
+  echo "> mise $installed_version is older than $mise_version. Updating it"
+  # Fails when a package manager installed mise; the check below then says so
+  mise self-update --yes || true
+  if mise_is_older; then
+    echo "> mise is still $installed_version. Update it the way it was installed and re-run." >&2
+    exit 1
+  fi
 fi
 
 mkdir -p "$HOME/.config"
