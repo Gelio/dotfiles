@@ -1,0 +1,99 @@
+name: mise audit
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+  # Tests changes to this job. Pull requests only audit, without the issue.
+  pull_request:
+    paths:
+      - .github/workflows/mise-audit.yml
+      - ci/mise-audit-*.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# bash, unlike the default shell, runs with pipefail
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  audit:
+    name: audit the tools mise installs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      report: ${{ steps.audit.outputs.report }}
+    env:
+      # For mise's lookups of `latest` versions
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.12
+          # Versions only need to resolve, not to be installed
+          install: false
+      # The setup bootstrap.sh makes, with every group on, so the audit covers
+      # the global tools as well as this repo's lint tools
+      - name: Link the repo's mise config with every group
+        run: |
+          mkdir -p "$HOME/.config"
+          ln -s "$GITHUB_WORKSPACE/universal/mise/config" "$HOME/.config/mise"
+          groups="$(sed -nE 's/^groups=\((.*)\)$/\1/p' universal/bootstrap.sh)"
+          echo "env = [\"${groups// /\", \"}\"]" | tee universal/mise/config/miserc.toml
+          mise trust "$GITHUB_WORKSPACE/mise.toml"
+      - name: Audit
+        id: audit
+        run: |
+          report="$RUNNER_TEMP/audit.json"
+          errors="$RUNNER_TEMP/audit.err"
+          # Exits 1 both for findings and when the audit itself fails
+          code=0
+          mise audit --json >"$report" 2>"$errors" || code=$?
+          cat "$errors" >&2
+          if ! jq -e 'has("vulnerabilities") and has("unchecked")' "$report" >/dev/null 2>&1; then
+            echo "::error::mise audit exited $code without a JSON report"
+            exit 1
+          fi
+          # A version that doesn't resolve goes unchecked, so a clean report
+          # would close the issue without checking it
+          if grep -q 'did not resolve' "$errors"; then
+            echo "::error::Some versions did not resolve, so they weren't checked"
+            exit 1
+          fi
+          if [[ "$code" -ne 0 && "$(jq '.vulnerabilities | length' "$report")" -eq 0 ]]; then
+            echo "::error::mise audit exited $code with no findings"
+            exit 1
+          fi
+          ci/mise-audit-render.sh "$report" >>"$GITHUB_STEP_SUMMARY"
+          echo "report=$(jq -c . "$report")" >>"$GITHUB_OUTPUT"
+
+  issue:
+    name: open, update or close the audit issue
+    needs: audit
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write # opens, edits, comments on and closes the audit issue
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ needs.audit.outputs.report }}
+        run: |
+          # The rendered paths start at $HOME/.config/mise, as in the audit job
+          printf '%s' "$REPORT" >"$RUNNER_TEMP/audit.json"
+          ci/mise-audit-issue.sh "$RUNNER_TEMP/audit.json"
