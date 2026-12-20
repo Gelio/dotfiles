@@ -115,8 +115,10 @@ Directories mise now links as a whole (`~/.config/lazygit`, `~/.config/wezterm`,
 to `<dir>.pre-mise-<timestamp>` before linking; delete those once you've checked
 them.
 
-An older mise is fine as long as it is at least the pinned version; otherwise
-run `mise self-update` first. `bootstrap.sh` checks this.
+An older mise is fine as long as it is at least the pinned version. If it isn't,
+`bootstrap.sh` runs `mise self-update` before anything else, except with
+`--dry-run`. A mise from a package manager can't update itself: update it that
+way, then re-run.
 
 WezTerm is not installed by mise, but its config is linked by it anyway. Neovim keeps its own `install.sh`/`stow.sh`
 scripts and `stowed/` folder.
