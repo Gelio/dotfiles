@@ -7,10 +7,11 @@ rules:
   require-expression-wrapping: off
 
 paths:
-  # Worktrees of Claude Code sessions, untracked and only on some machines.
-  # Their composite actions would otherwise be reported once per worktree.
-  ".claude/worktrees/**":
+  # Nothing under .claude is tracked: it holds Claude Code session worktrees
+  # and scratch checkouts, such as Neovim plugins with their own composite
+  # actions. Those would otherwise be reported, once per copy.
+  ".claude/**":
     ignore: [".*"]
   # dependabot-missing-actions-update asks to add their composite actions too
   ".github/dependabot.yml":
-    ignore: ['"/\.claude/worktrees/']
+    ignore: ['"/\.claude/']
