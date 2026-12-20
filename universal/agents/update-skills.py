@@ -6,6 +6,10 @@ commit. By default this re-copies every skill at its pinned commit; --latest
 moves the pins to each repo's default branch first. Review the result with
 git diff: upstream changes and any local edits it overwrote both show there.
 A skill folder without its own license gets the repo's LICENSE file.
+
+mise's experimental [skills] could replace this script; it was tried in
+December 2026 (mise 2026.12.12) and dropped. See "Why not mise [skills]" in
+README.md and https://github.com/Gelio/dotfiles/pull/148.
 """
 
 import argparse

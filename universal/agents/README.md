@@ -98,6 +98,24 @@ script then prints the `.oxfmtrc.jsonc` line that keeps upstream's formatting.
 To customize a vendored skill, fork it: drop its manifest entry and keep the
 upstream credit in its `metadata.credits`.
 
+### Why not mise `[skills]`
+
+mise's experimental `[skills]` table can fetch skills and link them into
+`~/.agents/skills` and `~/.claude/skills`. It was tried with mise 2026.12.12
+([#148](https://github.com/Gelio/dotfiles/pull/148)) and dropped:
+
+- Updates aren't reviewable: a PR shows a new commit hash, not upstream's
+  changes to the skill's text.
+- Pinning a global skill to a branch needs a global `mise.lock`, which also
+  locks every global tool for every platform. Pinning to a commit avoids that,
+  but then `mise upgrade` never moves it, so updating is a hand edit anyway.
+- `experimental = true` turns on every experimental mise feature, and
+  `[skills]` was changing in most releases.
+- `mise dot apply` alone removes the committed copy without fetching the new
+  one, so the skill is missing until the next tools run.
+
+Worth retrying once mise can lock skills without locking tools.
+
 ### Moving off `npx skills`
 
 On a machine that installed skills with `npx skills`, `~/.agents/skills/<name>/`
