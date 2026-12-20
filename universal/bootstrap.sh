@@ -63,7 +63,7 @@ fi
 # Pinned mise release, installed only when mise is missing. Afterwards
 # `mise self-update` upgrades it. Hashes come from the release's SHASUMS256.txt:
 # https://github.com/jdx/mise/releases/download/v<version>/SHASUMS256.txt
-mise_version="2026.11.4"
+mise_version="2026.12.12"
 
 function install_mise {
   local os arch platform expected_sha actual_sha download
@@ -85,10 +85,10 @@ function install_mise {
   esac
   platform="$os-$arch"
   case "$platform" in
-  linux-x64) expected_sha=0296d9cba9324106d4e0962bb94a2072902f3658813aeb3b09504947bb8ddc2b ;;
-  linux-arm64) expected_sha=219d1daa41d110ed004b6a9c4029000046b23b3498f45d17c7897a166177e80b ;;
-  macos-x64) expected_sha=f16f34e9dc498ce23af603ef0066638258d9659896b84087ff1ce1585c012238 ;;
-  macos-arm64) expected_sha=21c269cd3c88e31c56aad7f7ccd9916b6fa78683937d93e5d17129b783d6f962 ;;
+  linux-x64) expected_sha=cc98a038f7c1cc65842e94f2f6640c030f992482163f50cdb86f38232b6a7a7b ;;
+  linux-arm64) expected_sha=5e5eaeefa5d7fcb82194ebda95259fc10829c945f734cf96b15b452f7f409266 ;;
+  macos-x64) expected_sha=d986ca0ba4c3d0b3242b6b2eccd9ce7f88cef88f5a4264159c4b631d0f8096ab ;;
+  macos-arm64) expected_sha=e8f3262fecfbb5ce5f02f22741aab81c9cfbd133c6664b653dd57a3b7d9feb25 ;;
   esac
 
   download="$(mktemp)"
