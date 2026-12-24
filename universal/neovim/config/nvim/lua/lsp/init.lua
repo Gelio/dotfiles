@@ -107,5 +107,3 @@ vim.api.nvim_create_autocmd("LspAttach", {
 		utils.setup_lsp_keymaps(event.buf)
 	end,
 })
-
-require("auto-nvimrc").execute_nvimrcs()

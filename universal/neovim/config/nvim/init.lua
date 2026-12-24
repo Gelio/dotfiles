@@ -11,6 +11,9 @@ vim.o.hidden = true
 vim.o.writebackup = false
 vim.o.swapfile = false
 vim.o.undofile = true
+-- Runs trusted .nvim.lua files from the current and parent directories, after
+-- this file
+vim.o.exrc = true
 vim.o.signcolumn = "yes:2"
 
 vim.o.splitbelow = true
