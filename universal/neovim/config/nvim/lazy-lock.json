@@ -49,7 +49,7 @@
   "nvim-lint": { "branch": "master", "commit": "232133d6aac0863e839abd81260c37da4c03f051" },
   "nvim-lspconfig": { "branch": "master", "commit": "6b6f65de414c5e5962ce4f68e2a73bb4affcf334" },
   "nvim-nio": { "branch": "master", "commit": "edcc181a875301dd21840189aa2f2f9ad69fc172" },
-  "nvim-relative-date": { "branch": "main", "commit": "7fd1b81012099d168fc497bac4f0bff4467ea099" },
+  "nvim-relative-date": { "branch": "main", "commit": "27d0fcc5fb52108345e10202f1e7de7db87bc14d" },
   "nvim-spider": { "branch": "main", "commit": "38f74f733734566bec3b23a9dcf968a5a5559cd6" },
   "nvim-surround": { "branch": "main", "commit": "8b47db616ef658b8fc27e61db2896aa2f40134de" },
   "nvim-treehopper": { "branch": "master", "commit": "e3861c0231631c6af317d6746bb78fdb428a58f3" },

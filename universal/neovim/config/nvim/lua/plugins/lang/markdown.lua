@@ -15,7 +15,7 @@ return {
 
 	{
 		"Gelio/nvim-relative-date",
-		config = true,
+		opts = { week_start = "monday" },
 		ft = "markdown",
 		cmd = { "RelativeDateAttach", "RelativeDateToggle" },
 	},
