@@ -64,7 +64,21 @@
       "git-branch-merged --delete *"
     ]
   },
+  "enabledPlugins": {
+    "dotfiles@synced": false
+  },
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -x ~/.local/bin/claude-link-node-modules ] || ~/.local/bin/claude-link-node-modules"
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "matcher": "",

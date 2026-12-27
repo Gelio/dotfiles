@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# SessionStart hook for Claude Code: in a git worktree without node_modules,
+# link the main checkout's, if both have the same lockfile. What it prints
+# becomes context for Claude. It never fails, so it can't get in the way of a
+# session.
+set -uo pipefail
+
+lockfiles=(package-lock.json npm-shrinkwrap.json pnpm-lock.yaml yarn.lock bun.lock bun.lockb)
+
+worktree="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+common_dir="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || exit 0
+# A submodule's or bare repository's git directory has no checkout next to it
+[[ "${common_dir##*/}" == .git ]] || exit 0
+main="${common_dir%/.git}"
+
+[[ "$main" != "$worktree" && -f "$worktree/package.json" ]] || exit 0
+[[ -d "$main/node_modules" && ! -L "$main/node_modules" ]] || exit 0
+[[ ! -e "$worktree/node_modules" && ! -L "$worktree/node_modules" ]] || exit 0
+
+# In a workspace, node_modules links to the packages of the main checkout, so
+# the worktree would run the main checkout's code
+if grep -q '"workspaces"' "$worktree/package.json" ||
+  grep -qs '^packages:' "$worktree/pnpm-workspace.yaml"; then
+  exit 0
+fi
+
+found=false
+for lockfile in "${lockfiles[@]}"; do
+  [[ -e "$main/$lockfile" || -e "$worktree/$lockfile" ]] || continue
+  cmp -s "$main/$lockfile" "$worktree/$lockfile" || exit 0
+  found=true
+done
+$found || exit 0
+
+ln -s "$main/node_modules" "$worktree/node_modules" 2>/dev/null || exit 0
+# A `node_modules/` pattern only ignores directories, so the link would show up
+# as an untracked file and could be committed
+if ! git -C "$worktree" check-ignore -q node_modules; then
+  rm "$worktree/node_modules"
+  exit 0
+fi
+
+echo "node_modules in this worktree is a link to $main/node_modules, because the lockfiles are the same. Before you install, update or remove dependencies, or switch to a commit with another lockfile, delete the link (rm node_modules, no trailing slash) and run a full install here, so the main checkout's packages stay as they are."
