@@ -50,6 +50,9 @@
 
 [diff]
   colorMoved = default
+  # Matches lines by how rare they are, which often reads better than the
+  # default (myers) when code moves
+  algorithm = histogram
 
 [core]
   pager = delta
