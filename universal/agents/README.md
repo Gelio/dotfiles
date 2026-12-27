@@ -130,8 +130,12 @@ Review the result with `git diff` before committing: it shows upstream's changes
 and any local edits the update overwrote. A new skill needs a manifest entry
 (`repo`, `path` of its folder, empty `commit`) and a run with `--latest`; the
 script then prints the `.oxfmtrc.jsonc` line that keeps upstream's formatting.
-To customize a vendored skill, fork it: drop its manifest entry and keep the
-upstream credit in its `metadata.credits`.
+
+To customize a vendored skill, fork it: add `"fork": true` to its manifest entry,
+remove its `.oxfmtrc.jsonc` line and credit upstream in its `metadata.credits`.
+The script never overwrites a fork. Instead, `--latest` prints what upstream
+changed since the pinned commit and moves the pin. Copy over what you want, then
+commit the new pin; to see the changes again, restore the old one first.
 
 ### Skills in cloud sessions
 

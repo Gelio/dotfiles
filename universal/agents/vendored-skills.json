@@ -42,7 +42,8 @@
   "pr": {
     "repo": "mattpocock/skills",
     "path": "skills/engineering/pr",
-    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
+    "commit": "c00d7366b32ef2322bdf338c32962d7599c189d9",
+    "fork": true
   },
   "prototype": {
     "repo": "mattpocock/skills",
@@ -58,6 +59,11 @@
     "repo": "mattpocock/skills",
     "path": "skills/engineering/retro",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
+  },
+  "show-me": {
+    "repo": "humanlayer/skills",
+    "path": "plugins/show-me/skills/show-me",
+    "commit": "4d69d20f6e9b57b4fcf0d501ccfb1be961f0f329"
   },
   "teach": {
     "repo": "mattpocock/skills",

@@ -1,12 +1,8 @@
 ---
 name: pr
-description: "Use when writing a PR body."
+description: The user's format for PR descriptions. Load before every `gh pr create`, or `gh pr edit` that changes the body, however small the PR.
 metadata:
-  credits:
-    skill: show-me
-    author: Dex Horthy
-    organisation: Humanlayer
-    url: "https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
+  credits: "Forked from pr by Matt Pocock, https://github.com/mattpocock/skills/tree/main/skills/engineering/pr. The Summary section's visuals come from show-me by Dex Horthy (Humanlayer), https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md"
 ---
 
 Use this template for writing the PR body:
