@@ -4,7 +4,8 @@
   claude-sessions              list the sessions
   claude-sessions pick         choose one with fzf and go to its tmux pane
   claude-sessions tmux-status  counts for tmux's status bar
-  claude-sessions watch        a line of JSON per change, for Zebar's widget
+  claude-sessions watch        a line of JSON per change, for Zebar's widget;
+                               stops when its stdin closes
 
 `claude agents --json` says whether a session is busy, waiting or idle. This
 also remembers which finished sessions you haven't looked at. One counts as
@@ -19,6 +20,7 @@ import fcntl
 import json
 import os
 import re
+import select
 import shlex
 import subprocess
 import sys
@@ -325,19 +327,33 @@ def preview(pane: str) -> None:
     print(text)
 
 
+def stdin_closes(seconds: float) -> bool:
+    """Waits for the given time, or until whoever started this is gone."""
+    ready, _, _ = select.select([sys.stdin], [], [], seconds)
+    if not ready:
+        return False
+    if not os.read(sys.stdin.fileno(), 1024):
+        return True
+    time.sleep(seconds)
+    return False
+
+
 def watch() -> None:
+    """Runs until its stdin closes. A process that outlives Zebar on Windows
+    keeps Zebar's port open, and the next Zebar can't show its bars then."""
     last = None
     last_write = 0.0
     while True:
         sessions = current_sessions()
         line = json.dumps({"counts": count(sessions), "sessions": sessions})
         now = time.monotonic()
-        # Writing now and then, even without changes, is how this notices that
-        # its reader is gone
+        # Writing now and then, even without changes, is another way to notice
+        # that the reader is gone
         if line != last or now - last_write >= MAX_AGE:
             print(line, flush=True)
             last, last_write = line, now
-        time.sleep(POLL_SECONDS)
+        if stdin_closes(POLL_SECONDS):
+            return
 
 
 def main() -> int:
@@ -348,7 +364,9 @@ def main() -> int:
     picker = commands.add_parser("pick", help="choose a session and go to its pane")
     picker.add_argument("--client", help="the tmux client to switch")
     commands.add_parser("tmux-status", help="counts for tmux's status bar")
-    commands.add_parser("watch", help="print JSON whenever something changes")
+    commands.add_parser(
+        "watch", help="print JSON whenever something changes, until stdin closes"
+    )
     # For the list and the preview of `pick`
     commands.add_parser("rows")
     commands.add_parser("preview").add_argument("pane")
