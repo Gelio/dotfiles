@@ -5,6 +5,11 @@ vendored-skills.json lists each skill's upstream repo, folder and pinned
 commit. By default this re-copies every skill at its pinned commit; --latest
 moves the pins to each repo's default branch first. Review the result with
 git diff: upstream changes and any local edits it overwrote both show there.
+
+An entry with "fork": true is edited here, so its folder is never overwritten.
+Its commit is the upstream version last reviewed: --latest prints what upstream
+changed since then and moves the pin.
+
 A skill folder without its own license gets the repo's LICENSE file.
 
 mise's experimental [skills] could replace this script; it was tried in
@@ -22,6 +27,7 @@ import tarfile
 import tempfile
 import urllib.request
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 ROOT = Path(__file__).resolve().parent
 MANIFEST = ROOT / "vendored-skills.json"
@@ -85,6 +91,23 @@ def read_member(archive: tarfile.TarFile, member: tarfile.TarInfo) -> bytes:
     return file.read()
 
 
+def show_upstream_changes(
+    path: str, old: tarfile.TarFile, new: tarfile.TarFile
+) -> bool:
+    """Print how a skill changed upstream. Returns whether it did."""
+    with tempfile.TemporaryDirectory() as temporary:
+        for name, archive in (("old", old), ("new", new)):
+            folder = Path(temporary) / name
+            folder.mkdir()
+            extract_folder(archive, PurePosixPath(path), folder)
+        command = ["git", "diff", "--no-index", "--no-ext-diff", "old", "new"]
+        # Exits with 1 when there are differences
+        result = subprocess.run(command, cwd=temporary, check=False)
+    if result.returncode not in (0, 1):
+        sys.exit("git diff failed")
+    return result.returncode == 1
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("names", nargs="*", help="skills to update (default: all)")
@@ -95,7 +118,7 @@ def main():
     )
     args = parser.parse_args()
 
-    manifest: dict[str, dict[str, str]] = json.loads(MANIFEST.read_text())
+    manifest: dict[str, dict[str, Any]] = json.loads(MANIFEST.read_text())
     unknown = set(args.names) - manifest.keys()
     if unknown:
         parser.error(f"not in {MANIFEST.name}: {', '.join(sorted(unknown))}")
@@ -111,9 +134,26 @@ def main():
             if repo not in commits:
                 commits[repo] = latest_commit(repo)
             commit = commits[repo]
+        if skill.get("fork") and commit == skill["commit"]:
+            print(f"{name}: fork, nothing new upstream", flush=True)
+            continue
         key = (repo, commit)
         if key not in archives:
             archives[key] = fetch_tarball(*key)
+
+        if skill.get("fork"):
+            old_key = (repo, skill["commit"])
+            if old_key not in archives:
+                archives[old_key] = fetch_tarball(*old_key)
+            print(f"{name}: fork, upstream's changes to review:", flush=True)
+            changed = show_upstream_changes(
+                skill["path"], archives[old_key], archives[key]
+            )
+            if not changed:
+                print("  none", flush=True)
+            skill["commit"] = commit
+            _ = MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n")
+            continue
 
         # Extract beside the skill, so a failed run leaves the old copy whole
         staging = Path(tempfile.mkdtemp(dir=SKILLS, prefix=f".{name}-"))
@@ -141,8 +181,9 @@ def main():
     ignored = OXFMTRC.read_text()
     missing = [
         name
-        for name in manifest
-        if f'"universal/agents/home/.agents/skills/{name}/"' not in ignored
+        for name, skill in manifest.items()
+        if not skill.get("fork")
+        and f'"universal/agents/home/.agents/skills/{name}/"' not in ignored
     ]
     if missing:
         print(f"\nAdd these to the vendored ignorePatterns in {OXFMTRC.name}:")
