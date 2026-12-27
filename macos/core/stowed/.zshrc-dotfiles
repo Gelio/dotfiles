@@ -61,7 +61,8 @@ zstyle ':completion:*:local-directories' list-colors '=*=0;34;40'
 
 # Fix access to imagemagick for image.nvim (Neovim)
 # lhttps://github.com/3rd/image.nvim
-export DYLD_FALLBACK_LIBRARY_PATH="$(brew --prefix)/lib:$DYLD_FALLBACK_LIBRARY_PATH"
+# HOMEBREW_PREFIX comes from `brew shellenv` above
+export DYLD_FALLBACK_LIBRARY_PATH="$HOMEBREW_PREFIX/lib:$DYLD_FALLBACK_LIBRARY_PATH"
 
 # Fixed-path ssh-agent so git SSH commit-signing works inside Claude Code's
 # sandbox. launchd's default agent socket lives at a per-boot randomized path
