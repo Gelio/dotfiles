@@ -43,7 +43,8 @@
       "denyWrite": [
         "~/projects/dotfiles/windows/stowed-wsl/.local/bin",
         "~/projects/dotfiles/universal/git/home",
-        "~/projects/dotfiles/universal/agents/home/.local/bin"
+        "~/projects/dotfiles/universal/agents/home/.local/bin",
+        "~/projects/dotfiles/universal/agents/home/.claude/statusline-command.sh"
       ],
       "denyRead": ["~/.gnupg", "~/.aws", "~/.config/gh/hosts.yml"]
     },
