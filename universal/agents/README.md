@@ -88,6 +88,31 @@ checkout's packages, and tells Claude to replace the link with a real install
 before changing dependencies. Claude Code's own `worktree.symlinkDirectories`
 can't compare lockfiles, and the desktop app ignores it.
 
+## Session overview
+
+`claude-sessions` lists the Claude Code sessions on this machine, the ones that
+need you first:
+
+| Status    | Meaning                                    |
+| --------- | ------------------------------------------ |
+| needs you | Waiting for a permission or an answer      |
+| done      | Finished, and you haven't looked at it yet |
+| working   | Busy                                       |
+| idle      | Finished, and you've seen it               |
+
+A session counts as seen once its tmux pane is on screen in a focused terminal,
+or it gets a new prompt. Desktop app sessions have no pane, so only a prompt
+counts for them. After a day, done becomes idle. Cloud sessions aren't listed.
+
+- `prefix a` in tmux opens a picker, `claude-sessions pick`, that goes to the
+  chosen session's pane.
+- tmux's status bar shows the counts, without idle sessions and zeros.
+- `claude-sessions watch` prints a line of JSON whenever something changes.
+
+The statuses come from `claude agents --json`, which is a research preview. What
+it doesn't tell, such as which sessions you have seen, is in
+`~/.cache/claude-sessions/`.
+
 ## Vendored skills
 
 Third-party skills are copied into `home/.agents/skills/` and committed, so

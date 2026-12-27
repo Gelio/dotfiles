@@ -1,0 +1,384 @@
+#!/usr/bin/env python3
+"""Shows which Claude Code sessions on this machine need you.
+
+  claude-sessions              list the sessions
+  claude-sessions pick         choose one with fzf and go to its tmux pane
+  claude-sessions tmux-status  counts for tmux's status bar
+  claude-sessions watch        a line of JSON per change, for Zebar's widget
+
+`claude agents --json` says whether a session is busy, waiting or idle. This
+also remembers which finished sessions you haven't looked at. One counts as
+looked at once its tmux pane is on screen in a focused terminal, or it gets a
+new prompt. Sessions in the desktop app have no pane, so only a prompt counts.
+"""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+NEEDS_YOU, DONE, WORKING, IDLE = "needs-you", "done", "working", "idle"
+# Also the order of the lists
+STATUSES = [NEEDS_YOU, DONE, WORKING, IDLE]
+LABELS = {
+    NEEDS_YOU: "needs you",
+    DONE: "done",
+    WORKING: "working",
+    IDLE: "idle",
+}
+ANSI = {NEEDS_YOU: "31", DONE: "32", WORKING: "33", IDLE: "2"}
+# Catppuccin's names in tmux
+TMUX_COLORS = {NEEDS_YOU: "@thm_red", DONE: "@thm_green", WORKING: "@thm_yellow"}
+
+# `claude agents` takes a while, so it only runs again when a session file
+# changed or its last answer is this old
+MAX_AGE = 30
+POLL_SECONDS = 2
+# A finished session nobody returned to stops asking for attention
+DONE_FOR = 24 * 3600
+
+PANE_FORMAT = (
+    "#{pane_pid}\t#{pane_id}\t#{session_name}:#{window_index}.#{pane_index}"
+    "\t#{&&:#{window_active},#{pane_active}}\t#{session_name}"
+)
+
+
+def cache_dir() -> Path:
+    cache = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
+    return Path(cache) / "claude-sessions"
+
+
+def config_dir() -> Path:
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
+def extend_path() -> None:
+    """tmux, Zebar and wsl.exe start this without the PATH of a shell."""
+    home = Path.home()
+    extra = [home / ".local/bin", home / ".local/share/mise/shims", "/opt/homebrew/bin"]
+    os.environ["PATH"] = os.pathsep.join(
+        [os.environ.get("PATH", os.defpath), *map(str, extra)]
+    )
+
+
+def output(*command: str) -> str:
+    """What a command prints, or nothing if it fails."""
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=20,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return result.stdout if result.returncode == 0 else ""
+
+
+def fetch_agents() -> list[dict] | None:
+    try:
+        agents = json.loads(output("claude", "agents", "--json"))
+    except ValueError:
+        return None
+    return agents if isinstance(agents, list) else None
+
+
+def fetch_panes() -> dict[int, dict]:
+    """tmux panes by the PID of the process each one started."""
+    focused = set()
+    for line in output(
+        "tmux", "list-clients", "-F", "#{client_flags}\t#{client_session}"
+    ).splitlines():
+        flags, _, session = line.partition("\t")
+        if "focused" in flags.split(","):
+            focused.add(session)
+    panes = {}
+    for line in output("tmux", "list-panes", "-a", "-F", PANE_FORMAT).splitlines():
+        pid, pane, location, active, session = line.split("\t", 4)
+        panes[int(pid)] = {
+            "pane": pane,
+            "location": location,
+            "visible": active == "1" and session in focused,
+        }
+    return panes
+
+
+def fetch_parents() -> dict[int, int]:
+    pairs = (line.split() for line in output("ps", "-axo", "pid=,ppid=").splitlines())
+    return {int(pid): int(parent) for pid, parent in pairs}
+
+
+def find_pane(
+    pid: int | None, panes: dict[int, dict], parents: dict[int, int]
+) -> dict | None:
+    while pid and pid > 1:
+        if pid in panes:
+            return panes[pid]
+        pid = parents.get(pid)
+    return None
+
+
+def raw_status(agent: dict) -> str:
+    if agent.get("status") == "waiting" or agent.get("state") == "blocked":
+        return NEEDS_YOU
+    if agent.get("status") == "busy" or agent.get("state") == "working":
+        return WORKING
+    return IDLE
+
+
+def project_name(cwd: str) -> str:
+    return Path(cwd.split("/.claude/worktrees/")[0]).name or cwd
+
+
+def one_line(text: str) -> str:
+    return " ".join(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", text).split())
+
+
+def update(
+    agents: list[dict],
+    panes: dict[int, dict],
+    parents: dict[int, int],
+    memory: dict[str, dict],
+    now: float,
+) -> tuple[list[dict], dict[str, dict]]:
+    """The sessions, most urgent first, and what to remember about them."""
+    sessions = []
+    remembered = {}
+    for agent in agents:
+        key = agent.get("sessionId") or str(agent.get("pid"))
+        raw = raw_status(agent)
+        before = memory.get(key)
+        pane = find_pane(agent.get("pid"), panes, parents)
+        if before and before["raw"] == raw:
+            since, unseen = before["since"], before["unseen"]
+        else:
+            # A session first met while idle finished at an unknown time
+            since = now if before else None
+            unseen = raw == IDLE and before is not None
+        if (pane and pane["visible"]) or (since and now - since > DONE_FOR):
+            unseen = False
+        remembered[key] = {"raw": raw, "since": since, "unseen": unseen}
+        cwd = agent.get("cwd") or ""
+        sessions.append(
+            {
+                "id": key,
+                "status": DONE if raw == IDLE and unseen else raw,
+                "title": one_line(agent.get("name") or "") or "(untitled)",
+                "project": one_line(project_name(cwd)),
+                "reason": one_line(agent.get("waitingFor") or ""),
+                "since": since,
+                "pane": pane["pane"] if pane else None,
+                "location": pane["location"] if pane else None,
+            }
+        )
+    # Within a status, the one that got there last comes first
+    sessions.sort(key=lambda s: (STATUSES.index(s["status"]), -(s["since"] or 0)))
+    return sessions, remembered
+
+
+def session_files_stamp() -> list:
+    """Changes when a session starts, ends or changes its status. The files
+    aren't a stable interface, so nothing else relies on them."""
+    try:
+        with os.scandir(config_dir() / "sessions") as entries:
+            files = [e for e in entries if e.name.endswith(".json")]
+            return sorted([e.name, e.stat().st_mtime_ns] for e in files)
+    except OSError:
+        return []
+
+
+def current_sessions() -> list[dict]:
+    """The sessions now. Several processes ask at once (tmux, a bar on each
+    monitor), so they share what they found."""
+    directory = cache_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    state_file = directory / "state.json"
+    with open(directory / "lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            state = json.loads(state_file.read_text())
+        except (OSError, ValueError):
+            state = {"agents": [], "stamp": None, "fetched": 0, "updated": 0}
+            state |= {"memory": {}, "sessions": []}
+        now = time.time()
+        stamp = session_files_stamp()
+        if stamp == state["stamp"] and 0 <= now - state["updated"] < POLL_SECONDS / 2:
+            return state["sessions"]
+        if stamp != state["stamp"] or not 0 <= now - state["fetched"] < MAX_AGE:
+            agents = fetch_agents()
+            if agents is not None:
+                state.update(agents=agents, stamp=stamp, fetched=now)
+        agents = state["agents"]
+        panes = fetch_panes() if agents else {}
+        parents = fetch_parents() if panes else {}
+        sessions, memory = update(agents, panes, parents, state["memory"], now)
+        state.update(sessions=sessions, memory=memory, updated=now)
+        temporary = state_file.with_suffix(".tmp")
+        temporary.write_text(json.dumps(state))
+        temporary.replace(state_file)
+    return sessions
+
+
+def count(sessions: list[dict]) -> dict[str, int]:
+    return {status: sum(s["status"] == status for s in sessions) for status in STATUSES}
+
+
+def age(since: float | None, now: float) -> str:
+    if since is None:
+        return ""
+    minutes = int(max(0, now - since) // 60)
+    if minutes < 60:
+        return f"{minutes}m"
+    hours = minutes // 60
+    return f"{hours}h" if hours < 24 else f"{hours // 24}d"
+
+
+def plural(status: str, number: int) -> str:
+    return "need you" if status == NEEDS_YOU and number != 1 else LABELS[status]
+
+
+def tmux_status(sessions: list[dict]) -> str:
+    counts = count(sessions)
+    parts = [
+        f"#[fg=#{{{color}}}]{counts[status]} {plural(status, counts[status])}"
+        for status, color in TMUX_COLORS.items()
+        if counts[status]
+    ]
+    return "#[default] · ".join(parts) + "#[default] " if parts else ""
+
+
+def row(session: dict, now: float, color: bool) -> str:
+    label = f"{LABELS[session['status']]:<9}"
+    if color:
+        label = f"\033[{ANSI[session['status']]}m{label}\033[0m"
+    details = [session["project"], session["location"] or "no tmux pane"]
+    if session["reason"]:
+        details.append(session["reason"])
+    text = f"{session['title']}  ({' · '.join(details)})"
+    return f"{label} {age(session['since'], now):>4}  {text}"
+
+
+def rows(sessions: list[dict], color: bool) -> str:
+    now = time.time()
+    return "".join(row(s, now, color) + "\n" for s in sessions)
+
+
+def picker_rows(sessions: list[dict]) -> str:
+    """Rows with the pane in a hidden first field."""
+    now = time.time()
+    return "".join(f"{s['pane'] or '-'}\t{row(s, now, True)}\n" for s in sessions)
+
+
+def pick(client: str | None) -> int:
+    script = shlex.quote(str(Path(__file__).resolve()))
+    fzf = subprocess.run(
+        [
+            "fzf",
+            "--ansi",
+            "--no-sort",
+            "--layout=reverse",
+            "--delimiter=\t",
+            "--with-nth=2..",
+            "--prompt=Claude session> ",
+            "--header=Enter: go to the session · Ctrl-R: refresh",
+            f"--bind=ctrl-r:reload({script} rows)",
+            f"--preview={script} preview {{1}}",
+            "--preview-window=down,60%,follow",
+        ],
+        input=picker_rows(current_sessions()),
+        stdout=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    pane = fzf.stdout.partition("\t")[0]
+    if not pane.startswith("%"):
+        return 0
+    if not os.environ.get("TMUX"):
+        # Outside tmux there is no client to switch, so attach to the session
+        subprocess.run(["tmux", "select-window", "-t", pane], check=False)
+        subprocess.run(["tmux", "select-pane", "-t", pane], check=False)
+        os.execvp("tmux", ["tmux", "attach-session", "-t", pane])
+    target = ["-c", client] if client else []
+    command = ["tmux", "switch-client", *target, "-t", pane]
+    return subprocess.run(command, check=False).returncode
+
+
+def preview(pane: str) -> None:
+    if pane.startswith("%"):
+        # Without the empty lines below the text, which would fill the preview
+        text = output("tmux", "capture-pane", "-ep", "-t", pane).rstrip()
+    else:
+        text = (
+            "This session is not in a tmux pane, for example because it runs\n"
+            "in the desktop app."
+        )
+    print(text)
+
+
+def watch() -> None:
+    last = None
+    last_write = 0.0
+    while True:
+        sessions = current_sessions()
+        line = json.dumps({"counts": count(sessions), "sessions": sessions})
+        now = time.monotonic()
+        # Writing now and then, even without changes, is how this notices that
+        # its reader is gone
+        if line != last or now - last_write >= MAX_AGE:
+            print(line, flush=True)
+            last, last_write = line, now
+        time.sleep(POLL_SECONDS)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Shows which Claude Code sessions on this machine need you."
+    )
+    commands = parser.add_subparsers(dest="command", metavar="command")
+    picker = commands.add_parser("pick", help="choose a session and go to its pane")
+    picker.add_argument("--client", help="the tmux client to switch")
+    commands.add_parser("tmux-status", help="counts for tmux's status bar")
+    commands.add_parser("watch", help="print JSON whenever something changes")
+    # For the list and the preview of `pick`
+    commands.add_parser("rows")
+    commands.add_parser("preview").add_argument("pane")
+    arguments = parser.parse_args()
+
+    extend_path()
+    if arguments.command == "pick":
+        return pick(arguments.client)
+    if arguments.command == "watch":
+        watch()
+    elif arguments.command == "preview":
+        preview(arguments.pane)
+    elif arguments.command == "tmux-status":
+        print(tmux_status(current_sessions()))
+    elif arguments.command == "rows":
+        sys.stdout.write(picker_rows(current_sessions()))
+    else:
+        color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
+        listed = rows(current_sessions(), color)
+        sys.stdout.write(listed or "No Claude Code sessions are running.\n")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except BrokenPipeError:
+        # The reader closed the pipe. Point stdout elsewhere, or Python fails
+        # again when it flushes it at exit
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        sys.exit(0)

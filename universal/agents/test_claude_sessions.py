@@ -1,0 +1,185 @@
+"""Tests for home/.local/bin/claude-sessions. Run with `mise run test`."""
+
+import importlib.machinery
+import importlib.util
+import json
+import os
+import stat
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+SCRIPT = Path(__file__).resolve().parent / "home/.local/bin/claude-sessions"
+
+loader = importlib.machinery.SourceFileLoader("claude_sessions", str(SCRIPT))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+sessions = importlib.util.module_from_spec(spec)
+loader.exec_module(sessions)
+
+
+def agent(key, status, **fields):
+    return {"sessionId": key, "name": key, "status": status, "cwd": "/x/app"} | fields
+
+
+def pane(visible=False):
+    return {"pane": "%1", "location": "main:0.0", "visible": visible}
+
+
+class UpdateTest(unittest.TestCase):
+    def setUp(self):
+        self.memory = {}
+
+    def update(self, *agents, panes=None, parents=None, now=1000):
+        result, self.memory = sessions.update(
+            list(agents), panes or {}, parents or {}, self.memory, now
+        )
+        return result
+
+    def status(self, *args, **kwargs):
+        return self.update(*args, **kwargs)[0]["status"]
+
+    def test_finished_session_is_done_until_seen(self):
+        self.assertEqual(self.status(agent("a", "busy", pid=5)), "working")
+        idle = agent("a", "idle", pid=5)
+        self.assertEqual(self.status(idle, panes={5: pane()}), "done")
+        self.assertEqual(self.status(idle, panes={5: pane()}), "done")
+        self.assertEqual(self.status(idle, panes={5: pane(visible=True)}), "idle")
+        self.assertEqual(self.status(idle, panes={5: pane()}), "idle")
+
+    def test_finishing_on_screen_is_not_done(self):
+        self.update(agent("a", "busy", pid=5))
+        idle = agent("a", "idle", pid=5)
+        self.assertEqual(self.status(idle, panes={5: pane(visible=True)}), "idle")
+
+    def test_a_new_prompt_counts_as_seen(self):
+        self.update(agent("a", "busy"))
+        self.assertEqual(self.status(agent("a", "idle")), "done")
+        self.assertEqual(self.status(agent("a", "busy")), "working")
+
+    def test_first_met_while_idle_is_idle(self):
+        session = self.update(agent("a", "idle"))[0]
+        self.assertEqual((session["status"], session["since"]), ("idle", None))
+
+    def test_done_expires(self):
+        self.update(agent("a", "busy"))
+        self.assertEqual(self.status(agent("a", "idle"), now=2000), "done")
+        later = 2001 + sessions.DONE_FOR
+        self.assertEqual(self.status(agent("a", "idle"), now=later), "idle")
+
+    def test_since_is_when_the_status_changed(self):
+        self.update(agent("a", "busy"), now=1000)
+        waiting = agent("a", "waiting", waitingFor="permission prompt")
+        self.update(waiting, now=1500)
+        session = self.update(waiting, now=1600)[0]
+        self.assertEqual(session["since"], 1500)
+        self.assertEqual(session["reason"], "permission prompt")
+
+    def test_most_urgent_first(self):
+        self.update(*(agent(name, "busy") for name in "abcd"), now=1)
+        self.update(agent("a", "busy"), agent("b", "idle"), agent("c", "idle"), now=2)
+        result = self.update(
+            agent("e", "idle"),
+            agent("a", "busy"),
+            agent("b", "idle"),
+            agent("c", "waiting"),
+            now=3,
+        )
+        self.assertEqual([s["id"] for s in result], ["c", "b", "a", "e"])
+
+    def test_background_sessions_use_state(self):
+        blocked = {"sessionId": "a", "state": "blocked", "cwd": "/x"}
+        working = {"sessionId": "b", "state": "working", "cwd": "/x"}
+        result = self.update(blocked, working)
+        self.assertEqual([s["status"] for s in result], ["needs-you", "working"])
+
+    def test_finds_the_pane_of_a_parent_shell(self):
+        result = self.update(
+            agent("a", "busy", pid=9), panes={5: pane()}, parents={9: 7, 7: 5, 5: 1}
+        )
+        self.assertEqual(result[0]["location"], "main:0.0")
+
+    def test_forgets_ended_sessions(self):
+        self.update(agent("a", "busy"))
+        self.update()
+        self.assertEqual(self.memory, {})
+
+    def test_worktrees_belong_to_their_repo(self):
+        cwd = "/home/me/dotfiles/.claude/worktrees/new-thing"
+        self.assertEqual(sessions.project_name(cwd), "dotfiles")
+
+    def test_control_characters_cannot_break_a_row(self):
+        session = self.update(agent("a", "busy", name="one\ttwo\n\x1b[31mthree"))[0]
+        self.assertEqual(session["title"], "one two [31mthree")
+
+
+class FormatTest(unittest.TestCase):
+    def test_tmux_status_hides_zeros_and_idle(self):
+        listed = [{"status": s} for s in ("needs-you", "working", "working", "idle")]
+        self.assertEqual(
+            sessions.tmux_status(listed),
+            "#[fg=#{@thm_red}]1 needs you#[default] · "
+            "#[fg=#{@thm_yellow}]2 working#[default] ",
+        )
+        self.assertEqual(sessions.tmux_status([{"status": "idle"}]), "")
+        self.assertIn("2 need you", sessions.tmux_status([listed[0]] * 2))
+
+    def test_age(self):
+        ages = [sessions.age(0, now) for now in (59, 3599, 7200, 200_000)]
+        self.assertEqual(ages, ["0m", "59m", "2h", "2d"])
+        self.assertEqual(sessions.age(None, 5), "")
+
+
+class CommandTest(unittest.TestCase):
+    """Runs the script with fake `claude` and `tmux` commands."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.home = Path(temporary.name)
+        (self.home / "bin").mkdir()
+        self.answer = self.home / "agents.json"
+        self.calls = self.home / "calls"
+        self.command("claude", f'echo x >>"{self.calls}"\ncat "{self.answer}"')
+        self.command("tmux", "exit 1")
+
+    def command(self, name, script):
+        path = self.home / "bin" / name
+        path.write_text(f"#!/bin/sh\n{script}\n")
+        path.chmod(path.stat().st_mode | stat.S_IXUSR)
+
+    def run_script(self, *arguments):
+        env = {"HOME": str(self.home), "PATH": f"{self.home}/bin:{os.environ['PATH']}"}
+        return subprocess.run(
+            [SCRIPT, *arguments], env=env, capture_output=True, text=True, check=True
+        ).stdout
+
+    def test_reuses_the_answer_until_a_session_file_changes(self):
+        files = self.home / ".claude/sessions"
+        files.mkdir(parents=True)
+        self.answer.write_text(json.dumps([agent("a", "busy")]))
+        self.assertIn("working", self.run_script())
+        self.run_script()
+        self.assertEqual(self.calls.read_text().count("x"), 1)
+
+        self.answer.write_text(json.dumps([agent("a", "idle")]))
+        (files / "1.json").write_text("{}")
+        self.assertIn("done", self.run_script())
+        self.assertEqual(self.calls.read_text().count("x"), 2)
+
+    def test_keeps_the_last_answer_when_claude_fails(self):
+        self.answer.write_text(json.dumps([agent("a", "busy")]))
+        self.run_script()
+        self.command("claude", "exit 1")
+        (self.home / ".claude/sessions").mkdir(parents=True)
+        (self.home / ".claude/sessions/1.json").write_text("{}")
+        self.assertIn("working", self.run_script())
+
+    def test_no_sessions(self):
+        self.answer.write_text("[]")
+        self.assertEqual(self.run_script("tmux-status"), "\n")
+        self.assertIn("No Claude Code sessions", self.run_script())
+
+
+if __name__ == "__main__":
+    unittest.main()
