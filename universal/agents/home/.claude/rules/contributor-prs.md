@@ -9,8 +9,11 @@ For a PR that someone else opened in a repo the user maintains (`Gelio/*`):
   2. Say what you did to their PR and the user's reason, such as "kept
      `(default: false)` in the help, since it is useful there". List what was
      left out of their version as well as what was added.
-  3. After a force-push, say so, with the command that updates their local copy:
-     `git fetch origin && git reset --hard origin/<branch>`.
+  3. After a force-push, say so, with the commands that update their local copy:
+     `git fetch <remote>`, `git switch <branch>`, then
+     `git reset --keep <remote>/<branch>`, where `<remote>` is their fork.
+     `--keep` stops rather than discard uncommitted changes. Mention that it
+     drops local commits they haven't pushed from the branch.
   4. After a merge, name the release that has or will have the change.
 - Report only decisions the user made or facts from the repo. Ask the user
   before promising more work, or declining something they haven't decided on.
