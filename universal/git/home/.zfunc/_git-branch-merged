@@ -1,0 +1,21 @@
+#compdef git-branch-merged
+# zsh's own git completion also calls this for `git branch-merged`.
+
+# _arguments passes compadd options in "$@".
+_git-branch-merged_branches() {
+  local -a refs
+  refs=(${(f)"$(git for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null)"})
+  compadd "$@" -a refs
+}
+
+_git-branch-merged_refs() {
+  local -a refs
+  refs=(${(f)"$(git for-each-ref --format='%(refname:short)' refs/heads refs/remotes refs/tags 2>/dev/null)"})
+  compadd "$@" -a refs
+}
+
+_arguments -s \
+  '(-u --upstream)'{-u,--upstream}'[ref to check against]:upstream ref:_git-branch-merged_refs' \
+  '(-d --delete)'{-d,--delete}'[delete the branch if it is merged]' \
+  '(- *)'{-h,--help}'[show help]' \
+  '1:branch:_git-branch-merged_branches'

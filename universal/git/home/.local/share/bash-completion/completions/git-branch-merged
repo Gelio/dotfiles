@@ -1,0 +1,30 @@
+# shellcheck shell=bash
+# Completes both `git-branch-merged` and `git branch-merged`. bash-completion
+# loads this file for the first, and git's own completion for the second, which
+# finds _git_branch_merged by its name.
+
+# git's completion supplies the __git* helpers and sets cur and prev before
+# calling this.
+# shellcheck disable=SC2154
+_git_branch_merged() {
+  case "$prev" in
+  -u | --upstream)
+    __git_complete_refs
+    return
+    ;;
+  esac
+
+  case "$cur" in
+  -*)
+    __gitcomp "--upstream --delete --help"
+    ;;
+  *)
+    __gitcomp_direct "$(__git_heads "" "$cur" " ")"
+    ;;
+  esac
+}
+
+declare -F __git_complete >/dev/null || _completion_loader git
+if declare -F __git_complete >/dev/null; then
+  __git_complete git-branch-merged _git_branch_merged
+fi

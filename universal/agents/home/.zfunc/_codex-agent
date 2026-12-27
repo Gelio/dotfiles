@@ -1,0 +1,6 @@
+#compdef codex-agent
+# codex-agent passes its arguments to codex, so it completes the same way.
+
+(( $+commands[codex] )) || return 1
+(( $+functions[_codex] )) || eval "$(codex completion zsh 2>/dev/null)"
+_codex "$@"

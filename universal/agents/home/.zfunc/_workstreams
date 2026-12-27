@@ -1,0 +1,7 @@
+#compdef workstreams
+
+_arguments -s \
+  '(-a --all)'{-a,--all}'[include done workstreams]' \
+  '--names[print only the names, one per line]' \
+  '--color=[when to color the output]:when:(auto always never)' \
+  '(- *)'{-h,--help}'[show help]'
