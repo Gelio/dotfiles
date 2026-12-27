@@ -73,8 +73,8 @@ jobs:
             miserc: ""
             enabled: git fs sys ai
           - setup: all-groups
-            miserc: 'env = ["git", "fs", "sys", "lang", "ai", "work", "personal"]'
-            enabled: git fs sys lang ai work personal
+            miserc: 'env = ["git", "fs", "sys", "lang", "ai", "personal"]'
+            enabled: git fs sys lang ai personal
           - setup: no-groups
             miserc: "env = []"
             enabled: ""

@@ -1,7 +1,6 @@
 [tools]
 claude = "latest"
 codex = "latest"
-"npm:@github/copilot" = "latest"
 "npm:@zed-industries/claude-agent-acp" = "latest"
 
 # Skills, hooks and scripts shared by Claude Code and Codex. Only files in git,
