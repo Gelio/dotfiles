@@ -92,18 +92,30 @@ function age(since) {
   return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
 }
 
-// GlazeWM can focus a window on any workspace. With several, the most recent
-// one is unknown, so it takes the first unless one has the focus already.
-async function focusWezTerm(wm) {
-  const terminals = wm?.allWindows.filter(w => /^wezterm/i.test(w.processName)) ?? [];
-  const terminal = terminals.find(w => w.hasFocus) ?? terminals[0];
-  if (terminal) await wm.runCommand(`focus --container-id ${terminal.id}`);
+const windowsIn = container =>
+  container.type === 'window' ? [container] : (container.children ?? []).flatMap(windowsIn);
+
+// With several windows of the app, the most recent one is unknown, so this takes
+// the first unless one has the focus already.
+async function focusApp(wm, processName) {
+  const found = (wm?.allWorkspaces ?? []).flatMap(workspace =>
+    windowsIn(workspace)
+      .filter(window => processName.test(window.processName))
+      .map(window => ({ workspace, window })),
+  );
+  const target = found.find(({ window }) => window.hasFocus) ?? found[0];
+  if (!target) return;
+  // Focusing a window doesn't show its workspace
+  if (!target.workspace.isDisplayed) {
+    await wm.runCommand(`focus --workspace ${target.workspace.name}`);
+  }
+  await wm.runCommand(`focus --container-id ${target.window.id}`);
 }
 
 async function showInTmux(wm, ...args) {
   try {
     const [, { exitCode, stderr }] = await Promise.all([
-      focusWezTerm(wm),
+      focusApp(wm, /^wezterm/i),
       zebar.shellExec(...claudeSessions(...args)),
     ]);
     if (exitCode) console.error(stderr);
@@ -112,15 +124,31 @@ async function showInTmux(wm, ...args) {
   }
 }
 
+// The desktop app's jump list opens sessions with the same link. The docs don't
+// mention it.
+async function showInDesktopApp(wm, id) {
+  try {
+    await focusApp(wm, /^claude$/i);
+    const link = `claude://code/continue?session=${id}`;
+    // explorer opens a folder instead when a link has a ?
+    await (IS_MACOS
+      ? zebar.shellExec('open', [link])
+      : zebar.shellExec('rundll32', ['url.dll,FileProtocolHandler', link]));
+  } catch (err) {
+    console.error('Opening the session failed', err);
+  }
+}
+
 function SessionRow({ session, onOpen }) {
-  const place = session.location ?? 'not in tmux';
+  const place = session.location ?? (session.desktop ? 'desktop app' : 'not in tmux');
+  const canOpen = Boolean(session.pane || session.desktop);
   const details = [session.project, place, session.reason].filter(Boolean);
   return h(
     'li',
     null,
     h(
-      session.pane ? 'button' : 'div',
-      { className: 'session', onClick: session.pane ? () => onOpen(session.pane) : undefined },
+      canOpen ? 'button' : 'div',
+      { className: 'session', onClick: canOpen ? () => onOpen(session) : undefined },
       h('span', { className: 'title' }, session.title),
       h('span', { className: 'age' }, age(session.since)),
       h('span', { className: 'details' }, details.join(' · ')),
@@ -151,9 +179,10 @@ function Sessions({ wm, sessions, counts }) {
     h(SessionList, {
       key: 'list',
       sessions,
-      onOpen: pane => {
+      onOpen: session => {
         close();
-        showInTmux(wm, 'go', pane);
+        if (session.pane) showInTmux(wm, 'go', session.pane);
+        else showInDesktopApp(wm, session.desktop);
       },
     }),
     h(Info, { key: 'hints', hints: [['Click', 'choose a session in tmux']] }),
