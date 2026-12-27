@@ -10,9 +10,9 @@ cd macos/glazewm && ./install.sh  # installs them, links GlazeWM's and Zebar's c
 ```
 
 Zebar uses the Windows bar's theme, but shows only workspaces, the focused
-window and the tiling direction; the macOS menu bar keeps the clock, battery and
-the rest. `install.sh` moves aside Zebar's own `settings.json` the first time,
-to `~/.glzr/zebar/settings.json.bak`.
+window, the tiling direction and the Claude Code sessions; the macOS menu bar
+keeps the clock, battery and the rest. `install.sh` moves aside Zebar's own
+`settings.json` the first time, to `~/.glzr/zebar/settings.json.bak`.
 
 The bar sits one level below normal windows (`zOrder: "bottom_most"` on the
 `bar-macos` widget), so a native fullscreen window covers it. GlazeWM's top

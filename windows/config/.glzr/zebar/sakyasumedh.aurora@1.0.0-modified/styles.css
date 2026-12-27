@@ -297,6 +297,27 @@ i.nf {
   animation: pulse 1.6s ease-in-out infinite;
 }
 
+.claude-sessions {
+  gap: 7px;
+  color: var(--text-dim);
+}
+.claude-sessions.needs-you i {
+  color: var(--red);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+.claude-sessions .count {
+  font-weight: 600;
+}
+.claude-sessions .count.needs-you {
+  color: var(--red);
+}
+.claude-sessions .count.done {
+  color: var(--green);
+}
+.claude-sessions .count.working {
+  color: var(--yellow);
+}
+
 .wm-btn {
   color: var(--text-dim);
   width: 26px;

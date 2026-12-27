@@ -17,14 +17,15 @@
 
     <!--
       macOS version of bar.html. The macOS menu bar already shows the clock,
-      battery, network and the rest, so this shows only GlazeWM's state. It
-      needs no shell commands. The workspace, window and tiling markup is
+      battery, network and the rest, so this shows only GlazeWM's state and
+      the Claude Code sessions. The workspace, window and tiling markup is
       copied from bar.html; keep the two in step.
     -->
     <script type="text/babel" data-type="module">
       import React, { useState, useEffect } from 'https://esm.sh/react@18.3.1';
       import { createRoot } from 'https://esm.sh/react-dom@18.3.1/client';
       import * as zebar from 'https://esm.sh/zebar@3.3.1';
+      import { ClaudeSessions } from './claude-sessions.js';
 
       document.addEventListener('contextmenu', e => e.preventDefault());
 
@@ -94,6 +95,8 @@
             </div>
 
             <div className="right island">
+              <ClaudeSessions os="macos" />
+
               {wm.bindingModes.map(mode => (
                 <button
                   key={mode.name}
