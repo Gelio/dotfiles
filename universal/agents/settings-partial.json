@@ -42,7 +42,9 @@
       ],
       "denyWrite": [
         "~/projects/dotfiles/windows/stowed-wsl/.local/bin",
-        "~/projects/dotfiles/universal/git/home"
+        "~/projects/dotfiles/universal/git/home",
+        "~/projects/dotfiles/universal/agents/home/.local/bin",
+        "~/projects/dotfiles/universal/agents/home/.claude/statusline-command.sh"
       ],
       "denyRead": ["~/.gnupg", "~/.aws", "~/.config/gh/hosts.yml"]
     },
@@ -64,7 +66,21 @@
       "git-branch-merged --delete *"
     ]
   },
+  "enabledPlugins": {
+    "dotfiles@synced": false
+  },
   "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -x ~/.local/bin/claude-link-node-modules ] || ~/.local/bin/claude-link-node-modules"
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "matcher": "",

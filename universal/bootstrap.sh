@@ -160,8 +160,8 @@ fi
 
 # Optional tool groups and whether each is on by default.
 # NOTE: macOS ships bash 3.2, so no associative arrays here
-groups=(git fs sys lang ai work personal)
-enabled=(on on on off on off off)
+groups=(git fs sys lang ai personal)
+enabled=(on on on off on off)
 
 function pick_groups {
   local i mark input number numbers

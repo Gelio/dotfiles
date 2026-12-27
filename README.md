@@ -30,11 +30,12 @@ pin, update `mise_version` and the four hashes from that release's
 
 - `config.toml`: tools and dotfiles every machine gets.
 - `config.<group>.toml`: optional groups (`git`, `fs`, `sys`, `lang`, `ai`,
-  `work`, `personal`). Enable them per machine in the gitignored `miserc.toml`.
+  `personal`). Enable them per machine in the gitignored `miserc.toml`.
   If it's missing, `bootstrap.sh` asks which groups to enable, with `git`, `fs`,
   `sys` and `ai` preselected, and uses those without asking when there's no
   terminal. To change them later, edit the file and re-run `bootstrap.sh`.
-- `config.local.toml`: gitignored, holds this machine's `dotfiles.root`.
+- `config.local.toml`: gitignored, holds this machine's `dotfiles.root`. Add
+  tools that only this machine needs, such as work CLIs, under `[tools]` here.
 
 Each tool keeps its config files in `universal/<tool>/home/`, which mirrors `~`,
 and is linked by a `[dotfile_groups.<tool>]` entry. Files are linked one by one,

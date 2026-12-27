@@ -1,0 +1,13 @@
+{
+  "name": "gelio-dotfiles",
+  "description": "Skills from Gelio's dotfiles, for Claude sessions that can't read them from ~/.claude/skills",
+  "owner": { "name": "Grzegorz Rozdzialik" },
+  "plugins": [
+    {
+      "name": "dotfiles",
+      "description": "The agent skills in universal/agents/home/.agents/skills",
+      "source": "./universal/agents/home/.agents",
+      "strict": false
+    }
+  ]
+}

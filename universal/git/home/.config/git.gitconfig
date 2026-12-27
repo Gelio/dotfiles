@@ -68,6 +68,20 @@
   # https://github.com/dandavison/delta/#merge-conflicts
   conflictstyle = zdiff3
 
+[rerere]
+  # Remember how a conflict was resolved and reuse it when it comes up again
+  enabled = true
+
+[rebase]
+  # Move the other branches of a stack along with a rebase
+  updateRefs = true
+  # Put fixup! and squash! commits next to the commits they change
+  autosquash = true
+
+[branch]
+  # List the most recently used branches first
+  sort = -committerdate
+
 [init]
 	defaultBranch = main
 

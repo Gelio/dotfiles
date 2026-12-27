@@ -1,6 +1,5 @@
 [tools]
 lazygit = "latest"
-gitui = "latest"
 difftastic = "latest"
 # Not in the mise registry, and the GitHub releases have no
 # aarch64-apple-darwin build, so aqua: would fail on Apple Silicon

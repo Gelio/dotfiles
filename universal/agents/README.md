@@ -79,6 +79,15 @@ label for this machine, from `~/.config/dotfiles/local/device-relay.json`:
 
 Edit authored skills under `home/.agents/skills/`.
 
+## `node_modules` in worktrees
+
+`claude-link-node-modules` runs when a Claude session starts. In a new worktree
+without `node_modules`, it links the main checkout's, but only when the lockfiles
+of both are the same. It skips workspaces, whose `node_modules` point at the main
+checkout's packages, and tells Claude to replace the link with a real install
+before changing dependencies. Claude Code's own `worktree.symlinkDirectories`
+can't compare lockfiles, and the desktop app ignores it.
+
 ## Vendored skills
 
 Third-party skills are copied into `home/.agents/skills/` and committed, so
@@ -97,6 +106,19 @@ and any local edits the update overwrote. A new skill needs a manifest entry
 script then prints the `.oxfmtrc.jsonc` line that keeps upstream's formatting.
 To customize a vendored skill, fork it: drop its manifest entry and keep the
 upstream credit in its `metadata.credits`.
+
+### Skills in cloud sessions
+
+Cloud sessions (claude.ai/code) don't read `~/.claude/skills`. They load the
+plugins turned on for the claude.ai account, so `.claude-plugin/marketplace.json`
+at the root of the repo offers the skills folder as a plugin named `dotfiles`.
+Set it up once per account at <https://claude.ai/customize/plugins>: Add → Add
+marketplace, enter `Gelio/dotfiles`, turn on "Sync automatically" and add the
+`dotfiles` plugin. The skills are then called `dotfiles:<name>`, and changes
+arrive after they are pushed to `main`.
+
+Account plugins also sync to Claude Code on this machine, which has the skills
+already, so `settings-partial.json` turns `dotfiles@synced` off there.
 
 ### Why not mise `[skills]`
 
