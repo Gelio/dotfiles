@@ -107,7 +107,8 @@ counts for them. After a day, done becomes idle. Cloud sessions aren't listed.
 - `prefix a` in tmux opens a picker, `claude-sessions pick`, that goes to the
   chosen session's pane.
 - tmux's status bar shows the counts, without idle sessions and zeros.
-- `claude-sessions watch` prints a line of JSON whenever something changes.
+- `claude-sessions watch` prints a line of JSON whenever something changes, until
+  its stdin closes. Zebar's widget uses it.
 
 The statuses come from `claude agents --json`, which is a research preview. What
 it doesn't tell, such as which sessions you have seen, is in

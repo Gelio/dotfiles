@@ -26,6 +26,11 @@ and Windows Terminal.
 ./powertoys.sh  # installs PowerToys with winget, pushes Keyboard Manager's config
 ```
 
+The bar shows how many Claude Code sessions need you, are done, are working or
+are idle, from [`claude-sessions`](../universal/agents/README.md#session-overview).
+It doesn't start WSL when it's off, but keeps it running afterwards, because
+each monitor's bar has a `claude-sessions watch` open.
+
 ## WSL scripts
 
 ```bash

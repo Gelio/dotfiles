@@ -175,6 +175,17 @@ class CommandTest(unittest.TestCase):
         (self.home / ".claude/sessions/1.json").write_text("{}")
         self.assertIn("working", self.run_script())
 
+    def test_watch_stops_when_stdin_closes(self):
+        self.answer.write_text("[]")
+        env = {"HOME": str(self.home), "PATH": f"{self.home}/bin:{os.environ['PATH']}"}
+        with subprocess.Popen(
+            [SCRIPT, "watch"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE
+        ) as process:
+            self.assertEqual(json.loads(process.stdout.readline())["sessions"], [])
+            self.assertIsNone(process.poll())
+            process.stdin.close()
+            self.assertEqual(process.wait(timeout=5), 0)
+
     def test_no_sessions(self):
         self.answer.write_text("[]")
         self.assertEqual(self.run_script("tmux-status"), "\n")

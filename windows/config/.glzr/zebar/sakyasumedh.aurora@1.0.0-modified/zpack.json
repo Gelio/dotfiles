@@ -23,6 +23,7 @@
       "includeFiles": [
         "*.html",
         "*.css",
+        "*.js",
         "README.md"
       ],
       "caching": {
@@ -31,6 +32,10 @@
       },
       "privileges": {
         "shellCommands": [
+          {
+            "program": "wsl",
+            "argsRegex": "^(--list --running --quiet|--cd ~ -e \\./\\.local/bin/claude-sessions watch)$"
+          },
           {
             "program": "explorer",
             "argsRegex": "^(ms-[a-z-]+:[a-zA-Z0-9-]*|https://www\\.msn\\.com/[a-zA-Z0-9/_-]*)$"
@@ -87,6 +92,7 @@
       "includeFiles": [
         "*.html",
         "*.css",
+        "*.js",
         "README.md"
       ],
       "caching": {
@@ -94,7 +100,12 @@
         "rules": []
       },
       "privileges": {
-        "shellCommands": []
+        "shellCommands": [
+          {
+            "program": "sh",
+            "argsRegex": "^-c exec ~/\\.local/bin/claude-sessions watch$"
+          }
+        ]
       },
       "presets": [
         {
