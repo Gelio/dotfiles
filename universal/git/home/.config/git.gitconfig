@@ -68,6 +68,14 @@
   # https://github.com/dandavison/delta/#merge-conflicts
   conflictstyle = zdiff3
 
+[rerere]
+  # Remember how a conflict was resolved and reuse it when it comes up again
+  enabled = true
+
+[rebase]
+  # Move the other branches of a stack along with a rebase
+  updateRefs = true
+
 [init]
 	defaultBranch = main
 
