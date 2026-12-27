@@ -75,6 +75,12 @@
 [rebase]
   # Move the other branches of a stack along with a rebase
   updateRefs = true
+  # Put fixup! and squash! commits next to the commits they change
+  autosquash = true
+
+[branch]
+  # List the most recently used branches first
+  sort = -committerdate
 
 [init]
 	defaultBranch = main
