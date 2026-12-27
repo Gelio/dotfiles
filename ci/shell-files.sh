@@ -2,7 +2,7 @@
 # Lists the tracked shell files of one kind, one per line:
 #   shell-files.sh shebang   scripts run by bash or sh (*.sh, or declared)
 #   shell-files.sh bashrc    *.bashrc files, sourced and without a shebang
-#   shell-files.sh zsh       zsh startup files
+#   shell-files.sh zsh       zsh startup files and completions
 #
 # NOTE: runs on macOS bash 3.2 too
 set -euo pipefail
@@ -17,7 +17,7 @@ excludes=(
 
 function is_zsh_file {
   case "$1" in
-  *.zsh | *.zshrc | *.zshrc-dotfiles) return 0 ;;
+  *.zsh | *.zshrc | *.zshrc-dotfiles | */.zfunc/_*) return 0 ;;
   *) return 1 ;;
   esac
 }
