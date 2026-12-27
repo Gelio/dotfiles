@@ -3,9 +3,13 @@
 
   claude-sessions              list the sessions
   claude-sessions pick         choose one with fzf and go to its tmux pane
+  claude-sessions popup        the same in a popup of the current tmux client
+  claude-sessions go PANE      show a pane in the current tmux client
   claude-sessions tmux-status  counts for tmux's status bar
-  claude-sessions watch        a line of JSON per change, for Zebar's widget;
+  claude-sessions watch        a line of JSON per change, for Zebar's widgets;
                                stops when its stdin closes
+
+The current client is the one last used, unless --client names another.
 
 `claude agents --json` says whether a session is busy, waiting or idle. This
 also remembers which finished sessions you haven't looked at. One counts as
@@ -231,6 +235,39 @@ def current_sessions() -> list[dict]:
     return sessions
 
 
+def current_usage(now: float) -> dict | None:
+    """How much of a Claude plan's limits is used, or nothing without a plan.
+    The status line saves the limits, which only plans have. A gateway that
+    bills in dollars reports `spend_limit`."""
+    cache = Path.home() / ".cache/claude-rate-limits.json"
+    try:
+        saved = json.loads(cache.read_text())
+        limits = saved["rate_limits"]
+        if "spend_limit" in limits:
+            return None
+        windows = []
+        for key in ("five_hour", "seven_day"):
+            if key not in limits:
+                continue
+            resets = limits[key]["resets_at"]
+            # A window that has ended starts again at 0%
+            ended = resets <= now
+            windows.append(
+                {
+                    "window": key,
+                    "percent": 0 if ended else int(limits[key]["used_percentage"]),
+                    "resets": None if ended else resets,
+                }
+            )
+        updated = saved["updated_at_epoch"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    # Once every window has ended, the numbers say nothing about now
+    if all(window["resets"] is None for window in windows):
+        return None
+    return {"windows": windows, "updated": updated}
+
+
 def count(sessions: list[dict]) -> dict[str, int]:
     return {status: sum(s["status"] == status for s in sessions) for status in STATUSES}
 
@@ -315,6 +352,41 @@ def pick(client: str | None) -> int:
     return subprocess.run(command, check=False).returncode
 
 
+def current_client() -> str | None:
+    """The tmux client used last."""
+    clients = []
+    for line in output(
+        "tmux", "list-clients", "-F", "#{client_activity}\t#{client_name}"
+    ).splitlines():
+        activity, _, name = line.partition("\t")
+        clients.append((int(activity), name))
+    return max(clients)[1] if clients else None
+
+
+def go(pane: str, client: str | None) -> int:
+    client = client or current_client()
+    if not client:
+        print("claude-sessions: no tmux client is attached", file=sys.stderr)
+        return 1
+    command = ["tmux", "switch-client", "-c", client, "-t", pane]
+    return subprocess.run(command, check=False).returncode
+
+
+def popup(client: str | None) -> int:
+    client = client or current_client()
+    if not client:
+        print("claude-sessions: no tmux client is attached", file=sys.stderr)
+        return 1
+    script = str(Path(__file__).resolve())
+    picker = shlex.join([script, "pick", "--client", client])
+    size = ["-w", "85%", "-h", "80%", "-T", " Claude Code sessions "]
+    command = shlex.join(["tmux", "display-popup", "-c", client, "-E", *size, picker])
+    # display-popup waits until the popup closes, so tmux runs it instead.
+    # run-shell expands formats, and a # in the command isn't one
+    command = command.replace("#", "##")
+    return subprocess.run(["tmux", "run-shell", "-b", command], check=False).returncode
+
+
 def preview(pane: str) -> None:
     if pane.startswith("%"):
         # Without the empty lines below the text, which would fill the preview
@@ -345,7 +417,10 @@ def watch() -> None:
     last_write = 0.0
     while True:
         sessions = current_sessions()
-        line = json.dumps({"counts": count(sessions), "sessions": sessions})
+        usage = current_usage(time.time())
+        line = json.dumps(
+            {"counts": count(sessions), "sessions": sessions, "usage": usage}
+        )
         now = time.monotonic()
         # Writing now and then, even without changes, is another way to notice
         # that the reader is gone
@@ -363,6 +438,11 @@ def main() -> int:
     commands = parser.add_subparsers(dest="command", metavar="command")
     picker = commands.add_parser("pick", help="choose a session and go to its pane")
     picker.add_argument("--client", help="the tmux client to switch")
+    in_popup = commands.add_parser("popup", help="the same in a tmux popup")
+    in_popup.add_argument("--client", help="the tmux client to show it in")
+    goer = commands.add_parser("go", help="show a tmux pane")
+    goer.add_argument("pane", help="the pane's id, such as %%12")
+    goer.add_argument("--client", help="the tmux client to switch")
     commands.add_parser("tmux-status", help="counts for tmux's status bar")
     commands.add_parser(
         "watch", help="print JSON whenever something changes, until stdin closes"
@@ -375,6 +455,10 @@ def main() -> int:
     extend_path()
     if arguments.command == "pick":
         return pick(arguments.client)
+    if arguments.command == "popup":
+        return popup(arguments.client)
+    if arguments.command == "go":
+        return go(arguments.pane, arguments.client)
     if arguments.command == "watch":
         watch()
     elif arguments.command == "preview":

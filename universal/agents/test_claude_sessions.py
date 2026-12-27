@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parent / "home/.local/bin/claude-sessions"
 
@@ -130,6 +131,44 @@ class FormatTest(unittest.TestCase):
         self.assertEqual(sessions.age(None, 5), "")
 
 
+class UsageTest(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.home = Path(temporary.name)
+        (self.home / ".cache").mkdir()
+        patch = mock.patch.object(sessions.Path, "home", return_value=self.home)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def usage(self, now=1000, **limits):
+        saved = {"updated_at_epoch": 900, "rate_limits": limits}
+        cache = self.home / ".cache/claude-rate-limits.json"
+        cache.write_text(json.dumps(saved))
+        return sessions.current_usage(now)
+
+    def test_reports_the_plan_limits(self):
+        usage = self.usage(
+            five_hour={"used_percentage": 28.6, "resets_at": 900},
+            seven_day={"used_percentage": 40, "resets_at": 5000},
+        )
+        self.assertEqual(
+            usage["windows"],
+            [
+                {"window": "five_hour", "percent": 0, "resets": None},
+                {"window": "seven_day", "percent": 40, "resets": 5000},
+            ],
+        )
+
+    def test_hidden_without_current_plan_limits(self):
+        window = {"used_percentage": 40, "resets_at": 5000}
+        self.assertIsNone(self.usage(now=6000, seven_day=window))
+        self.assertIsNone(self.usage(spend_limit=window))
+        self.assertIsNone(self.usage(spend_limit=window, seven_day=window))
+        (self.home / ".cache/claude-rate-limits.json").unlink()
+        self.assertIsNone(sessions.current_usage(1000))
+
+
 class CommandTest(unittest.TestCase):
     """Runs the script with fake `claude` and `tmux` commands."""
 
@@ -185,6 +224,18 @@ class CommandTest(unittest.TestCase):
             self.assertIsNone(process.poll())
             process.stdin.close()
             self.assertEqual(process.wait(timeout=5), 0)
+
+    def test_go_and_popup_use_the_last_client(self):
+        self.command(
+            "tmux",
+            f"""echo "$*" >> {self.home}/tmux
+if [ "$1" = list-clients ]; then printf '5\\told\\n9\\tnew\\n'; fi""",
+        )
+        self.run_script("go", "%3")
+        self.run_script("popup")
+        calls = (self.home / "tmux").read_text()
+        self.assertIn("switch-client -c new -t %3", calls)
+        self.assertRegex(calls, "run-shell -b tmux display-popup -c new .*--client new")
 
     def test_no_sessions(self):
         self.answer.write_text("[]")

@@ -107,8 +107,11 @@ counts for them. After a day, done becomes idle. Cloud sessions aren't listed.
 - `prefix a` in tmux opens a picker, `claude-sessions pick`, that goes to the
   chosen session's pane.
 - tmux's status bar shows the counts, without idle sessions and zeros.
+- `claude-sessions popup` opens that picker, and `claude-sessions go PANE` shows a
+  pane, in the tmux client you used last. Clicks in Zebar use them.
 - `claude-sessions watch` prints a line of JSON whenever something changes, until
-  its stdin closes. Zebar's widget uses it.
+  its stdin closes. Zebar's widgets use it. It includes how much of the Claude
+  plan is used, which the status line saves in `~/.cache/claude-rate-limits.json`.
 
 The statuses come from `claude agents --json`, which is a research preview. What
 it doesn't tell, such as which sessions you have seen, is in

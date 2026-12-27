@@ -34,7 +34,7 @@
         "shellCommands": [
           {
             "program": "wsl",
-            "argsRegex": "^(--list --running --quiet|--cd ~ -e \\./\\.local/bin/claude-sessions watch)$"
+            "argsRegex": "^(--list --running --quiet|--cd ~ -e \\./\\.local/bin/claude-sessions (watch|popup|go %\\d+))$"
           },
           {
             "program": "explorer",
@@ -103,7 +103,7 @@
         "shellCommands": [
           {
             "program": "sh",
-            "argsRegex": "^-c exec ~/\\.local/bin/claude-sessions watch$"
+            "argsRegex": "^-c exec ~/\\.local/bin/claude-sessions (watch|popup|go %\\d+)$"
           }
         ]
       },
