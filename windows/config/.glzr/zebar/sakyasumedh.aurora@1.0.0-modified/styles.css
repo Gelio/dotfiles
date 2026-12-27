@@ -3,12 +3,13 @@
 
 :root {
   /* ─── Palette (Catppuccin Mocha, accent matched to GlazeWM's #8dbcff border) ─── */
-  --bg: rgba(17 17 27 / 0.86);
+  /* Text on it has a contrast of at least 4.5:1, even over a white wallpaper */
+  --bg: rgba(17 17 27 / 0.9);
   --bg-hover: rgba(255 255 255 / 0.07);
   --bg-active: rgba(255 255 255 / 0.12);
   --border: rgba(255 255 255 / 0.08);
   --text: #cdd6f4;
-  --text-dim: #7f849c;
+  --text-dim: #a6adc8;
   --text-on-accent: #11111b;
 
   --accent: #8dbcff;
@@ -318,65 +319,16 @@ i.nf {
   color: var(--yellow);
 }
 
-.claude-tooltip {
-  position: fixed;
-  width: 340px;
-  padding: 10px 12px;
-  background: rgb(24 24 37 / 0.98);
-  border: 1px solid rgba(255 255 255 / 0.12);
-  border-radius: var(--radius);
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--text-dim) transparent;
-}
-.claude-tooltip section + section {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-.claude-tooltip h2 {
-  display: flex;
-  justify-content: space-between;
-  margin: 0 0 6px;
-  font-size: 11px;
-  font-weight: 700;
+.claude-usage .window {
   color: var(--text-dim);
 }
-.claude-tooltip .needs-you h2 {
-  color: var(--red);
-}
-.claude-tooltip .done h2 {
-  color: var(--green);
-}
-.claude-tooltip .working h2 {
+.claude-usage .medium,
+.usage-window.medium {
   color: var(--yellow);
 }
-.claude-tooltip ul {
-  display: grid;
-  gap: 7px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.claude-tooltip li {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  column-gap: 10px;
-  line-height: 1.35;
-}
-.claude-tooltip .title,
-.claude-tooltip .details {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.claude-tooltip .age,
-.claude-tooltip .details {
-  color: var(--text-dim);
-  font-size: 11px;
-}
-.claude-tooltip .details {
-  grid-column: 1 / -1;
+.claude-usage .high,
+.usage-window.high {
+  color: var(--red);
 }
 
 .wm-btn {
@@ -470,19 +422,162 @@ i.nf {
   color: var(--text);
 }
 
+/* ─── Tooltips ─── */
+.tooltip {
+  position: fixed;
+  width: max-content;
+  max-width: 340px;
+  padding: 10px 12px;
+  line-height: 1.35;
+  background: rgb(24 24 37 / 0.98);
+  border: 1px solid rgba(255 255 255 / 0.12);
+  border-radius: var(--radius);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--text-dim) transparent;
+}
+.tooltip.wide {
+  width: 340px;
+}
+.tooltip section {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.tooltip h2 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  font-size: var(--font-size);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.tooltip section h2 {
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+}
+.tooltip .needs-you h2 {
+  color: var(--red);
+}
+.tooltip .done h2 {
+  color: var(--green);
+}
+.tooltip .working h2 {
+  color: var(--yellow);
+}
+.tooltip dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 12px;
+  margin: 0;
+}
+.tooltip h2 + dl,
+.tooltip h2 + ul {
+  margin-top: 6px;
+}
+.tooltip dl + dl {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.tooltip dt,
+.tooltip .hints,
+.tooltip .age,
+.tooltip .details {
+  color: var(--text-dim);
+}
+.tooltip .hints,
+.tooltip .age,
+.tooltip .details {
+  font-size: 11px;
+}
+.tooltip dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.tooltip p {
+  margin: 8px 0 0;
+}
+.tooltip ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tooltip li {
+  min-width: 0;
+}
+.tooltip .session {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 10px;
+  /* The background on hover reaches past the text */
+  width: calc(100% + 12px);
+  margin: 0 -6px;
+  padding: 3px 6px;
+  border-radius: var(--chip-radius);
+  text-align: left;
+}
+.tooltip button.session,
+.tooltip button.session span {
+  cursor: pointer;
+}
+.tooltip button.session:hover {
+  background: var(--bg-hover);
+}
+.tooltip .title,
+.tooltip .session .details {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tooltip .session .details {
+  grid-column: 1 / -1;
+}
+
+.usage-window {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 10px;
+  width: 220px;
+}
+.usage-window + .usage-window {
+  margin-top: 8px;
+}
+.usage-window > :first-child {
+  color: var(--text);
+}
+.usage-window .bar,
+.usage-window .details {
+  grid-column: 1 / -1;
+}
+.usage-window .bar {
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255 255 255 / 0.12);
+  overflow: hidden;
+}
+.usage-window .bar > span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+}
+
 @keyframes pulse {
   0%,
   100% {
     opacity: 1;
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.65;
   }
 }
 
 /* Light-mode users: slightly lift the islands */
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: rgba(24 24 37 / 0.9);
+    --bg: rgba(24 24 37 / 0.93);
   }
 }

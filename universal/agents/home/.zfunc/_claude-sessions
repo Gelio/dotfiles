@@ -2,4 +2,4 @@
 
 _arguments \
   '(- *)'{-h,--help}'[show help]' \
-  '1:command:((pick\:"choose a session and go to its pane" tmux-status\:"counts for the status bar" watch\:"print JSON on each change"))'
+  '1:command:((pick\:"choose a session and go to its pane" popup\:"the same in a tmux popup" go\:"show a tmux pane" tmux-status\:"counts for the status bar" watch\:"print JSON on each change"))'
