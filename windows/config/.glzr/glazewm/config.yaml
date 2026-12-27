@@ -157,6 +157,19 @@ window_rules:
       - window_process: { equals: "POWERPNT" }
         window_class: { not_regex: "PPTFrameClass" }
 
+  # Keep Claude's popups (dictation, "quick write") on top, and its main window
+  # tiling. GlazeWM clears a floating window's own always-on-top flag unless
+  # `shown_on_top` is set. The main window can't be matched apart from the
+  # popups: on its home page it has the same title and class. But popups can't
+  # be resized, so they start floating. Toggling twice leaves them floating on
+  # top, and the main window tiling as before.
+  - commands:
+      - "toggle-floating --shown-on-top --centered=false"
+      - "toggle-floating --shown-on-top --centered=false"
+    on: ["manage"]
+    match:
+      - window_process: { equals: "claude" }
+
 binding_modes:
   # When enabled, the focused window can be resized via arrow keys or HJKL.
   - name: "resize"
