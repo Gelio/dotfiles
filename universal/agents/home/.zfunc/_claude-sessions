@@ -1,0 +1,5 @@
+#compdef claude-sessions
+
+_arguments \
+  '(- *)'{-h,--help}'[show help]' \
+  '1:command:((pick\:"choose a session and go to its pane" tmux-status\:"counts for the status bar" watch\:"print JSON on each change"))'

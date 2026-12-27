@@ -1,0 +1,8 @@
+# shellcheck shell=bash
+
+_claude_sessions() {
+  local cur=${COMP_WORDS[COMP_CWORD]}
+  ((COMP_CWORD == 1)) || return
+  mapfile -t COMPREPLY < <(compgen -W "pick tmux-status watch --help" -- "$cur")
+}
+complete -F _claude_sessions claude-sessions
