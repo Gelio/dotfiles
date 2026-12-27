@@ -37,7 +37,7 @@ return {
 					nerd_font_variant = "mono",
 				},
 				sources = {
-					default = { "lsp", "path", "snippets", "buffer", "natdat", "emoji", "nvim_lua", "calc", "npm" },
+					default = { "lsp", "path", "snippets", "buffer", "natdat", "emoji", "nvim_lua", "calc" },
 					per_filetype = {
 						sql = { "dadbod", "snippets", "buffer" },
 						plsql = { "dadbod", "snippets", "buffer" },
@@ -61,10 +61,6 @@ return {
 						},
 						calc = {
 							name = "calc",
-							module = "blink.compat.source",
-						},
-						npm = {
-							name = "npm",
 							module = "blink.compat.source",
 						},
 						dadbod = {

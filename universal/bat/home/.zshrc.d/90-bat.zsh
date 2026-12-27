@@ -1,3 +1,3 @@
-export BAT_THEME="gruvbox-dark"
+export BAT_THEME="Catppuccin Mocha"
 
 # vim: ft=sh
