@@ -111,7 +111,9 @@ counts for them. After a day, done becomes idle. Cloud sessions aren't listed.
   pane, in the tmux client you used last. Clicks in Zebar use them.
 - `claude-sessions watch` prints a line of JSON whenever something changes, until
   its stdin closes. Zebar's widgets use it. It includes how much of the Claude
-  plan is used, which the status line saves in `~/.cache/claude-rate-limits.json`.
+  plan is used, from `~/.cache/claude-rate-limits.json`. The status line saves
+  that in terminal sessions, and `watch` asks `claude -p /usage` every 5 minutes,
+  which doesn't use the plan or any tokens.
 
 The statuses come from `claude agents --json`, which is a research preview. What
 it doesn't tell, such as which sessions you have seen, is in

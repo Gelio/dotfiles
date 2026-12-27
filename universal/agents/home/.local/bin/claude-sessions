@@ -15,6 +15,9 @@ The current client is the one last used, unless --client names another.
 also remembers which finished sessions you haven't looked at. One counts as
 looked at once its tmux pane is on screen in a focused terminal, or it gets a
 new prompt. Sessions in the desktop app have no pane, so only a prompt counts.
+
+`watch` also keeps how much of the Claude plan is used up to date, in the file
+that the status line writes. The status line only runs in terminal sessions.
 """
 
 from __future__ import annotations
@@ -28,8 +31,11 @@ import select
 import shlex
 import subprocess
 import sys
+import threading
 import time
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 NEEDS_YOU, DONE, WORKING, IDLE = "needs-you", "done", "working", "idle"
 # Also the order of the lists
@@ -50,6 +56,7 @@ MAX_AGE = 30
 POLL_SECONDS = 2
 # A finished session nobody returned to stops asking for attention
 DONE_FOR = 24 * 3600
+USAGE_SECONDS = 5 * 60
 
 PANE_FORMAT = (
     "#{pane_pid}\t#{pane_id}\t#{session_name}:#{window_index}.#{pane_index}"
@@ -75,7 +82,7 @@ def extend_path() -> None:
     )
 
 
-def output(*command: str) -> str:
+def output(*command: str, cwd: Path | None = None) -> str:
     """What a command prints, or nothing if it fails."""
     try:
         result = subprocess.run(
@@ -84,6 +91,8 @@ def output(*command: str) -> str:
             text=True,
             errors="replace",
             timeout=20,
+            stdin=subprocess.DEVNULL,
+            cwd=cwd,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -96,7 +105,24 @@ def fetch_agents() -> list[dict] | None:
         agents = json.loads(output("claude", "agents", "--json"))
     except ValueError:
         return None
-    return agents if isinstance(agents, list) else None
+    if not isinstance(agents, list):
+        return None
+    # refresh_usage runs there, and is no session of yours
+    return [agent for agent in agents if agent.get("cwd") != str(cache_dir())]
+
+
+def desktop_session(pid: int | None) -> str | None:
+    """The desktop app's own ID of a session, which `claude agents` leaves out.
+    Without it, the session just can't be opened from Zebar."""
+    try:
+        file = config_dir() / f"sessions/{pid}.json"
+        session = json.loads(file.read_text()).get("hostSessionId")
+    except (OSError, ValueError, AttributeError):
+        return None
+    # The app takes no other IDs in its links
+    if re.fullmatch(r"local_[A-Za-z0-9-]{1,64}", str(session)):
+        return session
+    return None
 
 
 def fetch_panes() -> dict[int, dict]:
@@ -185,6 +211,7 @@ def update(
                 "since": since,
                 "pane": pane["pane"] if pane else None,
                 "location": pane["location"] if pane else None,
+                "desktop": None if pane else desktop_session(agent.get("pid")),
             }
         )
     # Within a status, the one that got there last comes first
@@ -194,7 +221,7 @@ def update(
 
 def session_files_stamp() -> list:
     """Changes when a session starts, ends or changes its status. The files
-    aren't a stable interface, so nothing else relies on them."""
+    aren't a stable interface, so only desktop_session reads them."""
     try:
         with os.scandir(config_dir() / "sessions") as entries:
             files = [e for e in entries if e.name.endswith(".json")]
@@ -235,13 +262,91 @@ def current_sessions() -> list[dict]:
     return sessions
 
 
+def usage_file() -> Path:
+    return Path.home() / ".cache/claude-rate-limits.json"
+
+
+USAGE_LINE = re.compile(
+    r"^(?P<window>Current session|Current week \(all models\)): (?P<percent>\d+)% used"
+    r"(?:.*resets (?P<date>\w{3} \d+), (?P<hour>\d+)(?::(?P<minute>\d+))?(?P<half>[ap]m)"
+    r" \((?P<zone>[^)]+)\))?",
+    re.MULTILINE,
+)
+USAGE_WINDOWS = {
+    "Current session": "five_hour",
+    "Current week (all models)": "seven_day",
+}
+
+
+def parse_usage(text: str, now: float) -> dict[str, dict]:
+    """The limits in what `/usage` prints, in the status line's format. Empty
+    without a plan."""
+    limits = {}
+    for match in USAGE_LINE.finditer(text):
+        limit = {"used_percentage": int(match["percent"])}
+        if match["date"]:
+            zone = ZoneInfo(match["zone"])
+            year = datetime.fromtimestamp(now, zone).year
+            clock = f"{match['hour']}:{match['minute'] or '00'}{match['half']}"
+            reset = datetime.strptime(
+                f"{year} {match['date']} {clock}", "%Y %b %d %I:%M%p"
+            ).replace(tzinfo=zone)
+            # The year is left out, so a week can end in the next one
+            if reset.timestamp() < now - 24 * 3600:
+                reset = reset.replace(year=year + 1)
+            limit["resets_at"] = int(reset.timestamp())
+            limit["resets_at_iso"] = iso(reset.timestamp())
+        limits[USAGE_WINDOWS[match["window"]]] = limit
+    return limits
+
+
+def iso(timestamp: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(timestamp))
+
+
+def refresh_usage() -> None:
+    """Asks Claude Code for the limits, unless anyone did recently. `/usage` runs
+    without a model, so it doesn't use any of the plan."""
+    directory = cache_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    asked = directory / "usage-asked"
+    with open(directory / "usage-lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        now = time.time()
+        if asked.exists() and 0 <= now - asked.stat().st_mtime < USAGE_SECONDS:
+            return
+        asked.touch()
+        # Without hooks, plugins, MCP servers and tools, to start faster
+        flags = ["--no-session-persistence", "--strict-mcp-config"]
+        flags += ["--setting-sources", "", "--tools", ""]
+        text = output("claude", "-p", "/usage", *flags, cwd=directory)
+        limits = parse_usage(text, now)
+        if not limits:
+            return
+        saved = {"updated_at": iso(now), "updated_at_epoch": int(now)}
+        temporary = usage_file().with_suffix(f".json.{os.getpid()}")
+        temporary.write_text(json.dumps(saved | {"rate_limits": limits}) + "\n")
+        temporary.replace(usage_file())
+
+
+def keep_usage_fresh() -> None:
+    while True:
+        try:
+            refresh_usage()
+        except (OSError, ValueError) as error:
+            print(f"claude-sessions: no plan usage: {error}", file=sys.stderr)
+        time.sleep(USAGE_SECONDS / 10)
+
+
 def current_usage(now: float) -> dict | None:
-    """How much of a Claude plan's limits is used, or nothing without a plan.
-    The status line saves the limits, which only plans have. A gateway that
-    bills in dollars reports `spend_limit`."""
-    cache = Path.home() / ".cache/claude-rate-limits.json"
+    """How much of a Claude plan's limits is used, or nothing without a plan,
+    because only plans have these limits. A gateway that bills in dollars
+    reports `spend_limit`."""
     try:
-        saved = json.loads(cache.read_text())
+        saved = json.loads(usage_file().read_text())
         limits = saved["rate_limits"]
         if "spend_limit" in limits:
             return None
@@ -249,9 +354,9 @@ def current_usage(now: float) -> dict | None:
         for key in ("five_hour", "seven_day"):
             if key not in limits:
                 continue
-            resets = limits[key]["resets_at"]
+            resets = limits[key].get("resets_at")
             # A window that has ended starts again at 0%
-            ended = resets <= now
+            ended = resets is None or resets <= now
             windows.append(
                 {
                     "window": key,
@@ -300,7 +405,8 @@ def row(session: dict, now: float, color: bool) -> str:
     label = f"{LABELS[session['status']]:<9}"
     if color:
         label = f"\033[{ANSI[session['status']]}m{label}\033[0m"
-    details = [session["project"], session["location"] or "no tmux pane"]
+    elsewhere = "desktop app" if session["desktop"] else "no tmux pane"
+    details = [session["project"], session["location"] or elsewhere]
     if session["reason"]:
         details.append(session["reason"])
     text = f"{session['title']}  ({' · '.join(details)})"
@@ -413,6 +519,8 @@ def stdin_closes(seconds: float) -> bool:
 def watch() -> None:
     """Runs until its stdin closes. A process that outlives Zebar on Windows
     keeps Zebar's port open, and the next Zebar can't show its bars then."""
+    # Apart from the loop, because asking takes a few seconds
+    threading.Thread(target=keep_usage_fresh, daemon=True).start()
     last = None
     last_write = 0.0
     while True:

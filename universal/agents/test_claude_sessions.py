@@ -160,6 +160,21 @@ class UsageTest(unittest.TestCase):
             ],
         )
 
+    def test_parses_what_usage_prints(self):
+        text = """You are currently using your subscription
+
+Current session: 53% used · 4h 20m of 5h · resets Dec 30, 9:40pm (Europe/Warsaw)
+Current week (all models): 4% used · day 3 of 7 · resets Jan 2, 11pm (Europe/Warsaw)
+"""
+        now = 1798640000  # 2026-12-30T14:13:20Z
+        limits = sessions.parse_usage(text, now)
+        self.assertEqual(limits["five_hour"]["used_percentage"], 53)
+        self.assertEqual(limits["five_hour"]["resets_at_iso"], "2026-12-30T20:40:00Z")
+        self.assertEqual(limits["seven_day"]["resets_at_iso"], "2027-01-02T22:00:00Z")
+        self.assertEqual(sessions.parse_usage("Current session: $3.10", now), {})
+        unused = sessions.parse_usage("Current session: 0% used", now)
+        self.assertEqual(unused, {"five_hour": {"used_percentage": 0}})
+
     def test_hidden_without_current_plan_limits(self):
         window = {"used_percentage": 40, "resets_at": 5000}
         self.assertIsNone(self.usage(now=6000, seven_day=window))
@@ -213,6 +228,16 @@ class CommandTest(unittest.TestCase):
         (self.home / ".claude/sessions").mkdir(parents=True)
         (self.home / ".claude/sessions/1.json").write_text("{}")
         self.assertIn("working", self.run_script())
+
+    def test_desktop_sessions_have_the_id_of_the_app(self):
+        self.answer.write_text(json.dumps([agent("a", "busy", pid=7)]))
+        files = self.home / ".claude/sessions"
+        files.mkdir(parents=True)
+        (files / "7.json").write_text('{"hostSessionId": "local_a-1"}')
+        self.assertIn("desktop app", self.run_script())
+        self.answer.write_text(json.dumps([agent("b", "busy", pid=8)]))
+        (files / "8.json").write_text('{"hostSessionId": "x & calc"}')
+        self.assertIn("no tmux pane", self.run_script())
 
     def test_watch_stops_when_stdin_closes(self):
         self.answer.write_text("[]")

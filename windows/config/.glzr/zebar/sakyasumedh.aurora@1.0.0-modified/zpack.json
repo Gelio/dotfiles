@@ -41,6 +41,10 @@
             "argsRegex": "^(ms-[a-z-]+:[a-zA-Z0-9-]*|https://www\\.msn\\.com/[a-zA-Z0-9/_-]*)$"
           },
           {
+            "program": "rundll32",
+            "argsRegex": "^url\\.dll,FileProtocolHandler claude://code/continue\\?session=local_[A-Za-z0-9-]{1,64}$"
+          },
+          {
             "program": "taskmgr",
             "argsRegex": "^$"
           },
@@ -101,6 +105,10 @@
       },
       "privileges": {
         "shellCommands": [
+          {
+            "program": "open",
+            "argsRegex": "^claude://code/continue\\?session=local_[A-Za-z0-9-]{1,64}$"
+          },
           {
             "program": "sh",
             "argsRegex": "^-c exec ~/\\.local/bin/claude-sessions (watch|popup|go %\\d+)$"
