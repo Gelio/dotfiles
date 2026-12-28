@@ -8,6 +8,16 @@ const cls = (...xs) => xs.filter(Boolean).join(' ');
 
 const focusedWindowOf = wm => (wm.focusedContainer?.type === 'window' ? wm.focusedContainer : null);
 
+// GlazeWM's own "next workspace" starts from the focused monitor, which can be
+// another one than this bar's. Going there would also move the mouse, since
+// `cursor_jump` is on for changes of the monitor.
+function focusNeighbour(wm, step) {
+  const workspaces = wm.currentWorkspaces;
+  const index = workspaces.findIndex(ws => ws.isDisplayed);
+  const target = workspaces[(index + step + workspaces.length) % workspaces.length];
+  if (target) wm.runCommand(`focus --workspace ${target.name}`);
+}
+
 export function Workspaces({ wm }) {
   return h(
     Tooltip,
@@ -24,10 +34,7 @@ export function Workspaces({ wm }) {
       'div',
       {
         className: 'workspaces',
-        onWheel: e =>
-          wm.runCommand(
-            e.deltaY > 0 ? 'focus --next-active-workspace' : 'focus --prev-active-workspace',
-          ),
+        onWheel: e => e.deltaY && focusNeighbour(wm, e.deltaY > 0 ? 1 : -1),
       },
       wm.currentWorkspaces.map(ws =>
         h(

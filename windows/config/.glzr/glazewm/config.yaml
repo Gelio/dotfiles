@@ -25,7 +25,9 @@ general:
     # Trigger for cursor jump:
     # - 'monitor_focus': Jump when focus changes between monitors.
     # - 'window_focus': Jump when focus changes between windows.
-    trigger: "window_focus"
+    # Not 'window_focus', which also moves the cursor away from Zebar's bar
+    # when a click or scroll there switches the workspace.
+    trigger: "monitor_focus"
 
   # How windows should be hidden when switching workspaces.
   # - 'cloak': (Windows-only) Recommended option for Windows.
