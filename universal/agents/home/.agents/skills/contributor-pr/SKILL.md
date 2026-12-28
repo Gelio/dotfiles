@@ -19,8 +19,8 @@ Done when every changed file is reviewed and every decision has an answer.
 
 ## 2. Change
 
-- Push to the PR's own branch in the contributor's fork. "Allow edits by maintainers" permits it. If the push fails, give the user the exact error and fix the access with them, rather than opening a replacement PR.
-- Add your changes as new commits. Rewrite the contributor's commits only when the user asks for it or the repo's rules need it, such as a commit subject that becomes the changelog line. Keep them as the author, and push with `--force-with-lease`.
+- Push to the PR's head repository and branch. That is usually the contributor's fork, where "Allow edits by maintainers" permits it. If the push fails, give the user the exact error and fix the access with them, rather than opening a replacement PR.
+- Add your changes as new commits. Rewrite the contributor's commits only when the user asks for it or the repo's rules need it, such as a commit subject that becomes the changelog line. Keep them as the author. Note the branch's commit on the remote before you start, and push with `--force-with-lease=<branch>:<that commit>`, so that anything they pushed meanwhile stops the push.
 
 Done when the checks pass on the final commit and review comments are answered.
 
@@ -36,15 +36,16 @@ Write in the first person, as the user: "I kept `(default: false)` in the help, 
 
 1. Thank them for something specific in the contribution.
 2. Say what changed in their PR and why, including what was left out of their version.
-3. After a force-push, say so, with the commands that update their local copy. `<remote>` is their fork:
+3. After a force-push, say so, with the commands that update their local copy. `<remote>` is the one with the PR's branch, usually their fork:
 
    ```bash
    git fetch <remote>
    git switch <branch>
+   git branch <branch>-backup
    git reset --keep <remote>/<branch>
    ```
 
-   `--keep` stops rather than discard uncommitted changes. Mention that local commits they haven't pushed drop off the branch.
+   `--keep` stops rather than discard uncommitted changes. Mention that commits they haven't pushed drop off the branch, and that the backup branch keeps them.
 
 4. After a merge, name the release that has the change, or will have it.
 
