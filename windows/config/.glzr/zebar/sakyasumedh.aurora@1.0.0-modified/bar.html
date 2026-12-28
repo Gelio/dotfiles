@@ -21,6 +21,7 @@
       import * as zebar from 'https://esm.sh/zebar@3.3.1';
       import { Claude } from './claude.js';
       import { Info, Tooltip } from './tooltip.js';
+      import { FocusedWindow, Workspaces } from './workspaces.js';
 
       // Right-click is used for secondary actions, so kill the WebView context menu.
       document.addEventListener('contextmenu', e => e.preventDefault());
@@ -193,8 +194,6 @@
         }, []);
 
         const wm = o.glazewm;
-        const focused = wm?.focusedContainer;
-        const focusedWindow = focused?.type === 'window' ? focused : null;
 
         return (
           <div className="app">
@@ -222,63 +221,9 @@
               </Tooltip>
 
               {wm && (
-                <Tooltip
-                  content={
-                    <Info
-                      title="Workspaces"
-                      hints={[
-                        ['Click', 'focus'],
-                        ['Scroll', 'next or previous'],
-                      ]}
-                    />
-                  }
-                >
-                  <div
-                    className="workspaces"
-                    onWheel={e =>
-                      wm.runCommand(
-                        e.deltaY > 0
-                          ? 'focus --next-active-workspace'
-                          : 'focus --prev-active-workspace',
-                      )
-                    }
-                  >
-                    {wm.currentWorkspaces.map(ws => (
-                      <button
-                        key={ws.name}
-                        className={cls(
-                          'workspace',
-                          ws.hasFocus && 'focused',
-                          ws.isDisplayed && 'displayed',
-                        )}
-                        onClick={() => wm.runCommand(`focus --workspace ${ws.name}`)}
-                      >
-                        {ws.displayName ?? ws.name}
-                      </button>
-                    ))}
-                  </div>
-                </Tooltip>
-              )}
-
-              {focusedWindow && (
                 <>
-                  <span className="sep" />
-                  <Tooltip
-                    content={
-                      <Info
-                        title={focusedWindow.title || focusedWindow.processName}
-                        hints={[['Click', 'toggle floating']]}
-                      />
-                    }
-                  >
-                    <button
-                      className="chip clickable window-title"
-                      onClick={() => wm.runCommand('toggle-floating --centered')}
-                    >
-                      <i className="nf nf-md-application_outline"></i>
-                      <span className="process">{focusedWindow.processName}</span>
-                    </button>
-                  </Tooltip>
+                  <Workspaces wm={wm} />
+                  <FocusedWindow wm={wm} />
                 </>
               )}
             </div>

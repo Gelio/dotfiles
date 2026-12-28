@@ -537,6 +537,21 @@ i.nf {
   grid-column: 1 / -1;
 }
 
+.move-to {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin: 8px 0;
+}
+.move-to .details {
+  margin-right: 5px;
+}
+.move-to .workspace:disabled {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
+}
+
 .usage-window {
   display: grid;
   grid-template-columns: 1fr auto;
