@@ -4,6 +4,9 @@ import { Info, Tooltip } from './tooltip.js';
 
 const h = React.createElement;
 
+// `workspaces` in GlazeWM's config. Zebar only knows the active ones
+const ALL_WORKSPACES = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
 const cls = (...xs) => xs.filter(Boolean).join(' ');
 
 const focusedWindowOf = wm => (wm.focusedContainer?.type === 'window' ? wm.focusedContainer : null);
@@ -18,6 +21,11 @@ function focusNeighbour(wm, step) {
   if (target) wm.runCommand(`focus --workspace ${target.name}`);
 }
 
+// The focus stays on the workspace that the window leaves
+function moveWindow(wm, window, workspaceName) {
+  if (window) wm.runCommand(`move --workspace ${workspaceName}`, window.id);
+}
+
 export function Workspaces({ wm }) {
   return h(
     Tooltip,
@@ -26,6 +34,7 @@ export function Workspaces({ wm }) {
         title: 'Workspaces',
         hints: [
           ['Click', 'focus'],
+          ['Right-click', 'move the focused window there'],
           ['Scroll', 'next or previous'],
         ],
       }),
@@ -43,9 +52,34 @@ export function Workspaces({ wm }) {
             key: ws.name,
             className: cls('workspace', ws.hasFocus && 'focused', ws.isDisplayed && 'displayed'),
             onClick: () => wm.runCommand(`focus --workspace ${ws.name}`),
+            onContextMenu: () => moveWindow(wm, focusedWindowOf(wm), ws.name),
           },
           ws.displayName ?? ws.name,
         ),
+      ),
+    ),
+  );
+}
+
+function MoveTo({ wm, window, onMove }) {
+  return h(
+    'div',
+    { className: 'move-to' },
+    h('span', { className: 'details' }, 'Move to'),
+    ALL_WORKSPACES.map(name =>
+      h(
+        'button',
+        {
+          key: name,
+          className: 'workspace',
+          'aria-label': `Move the window to workspace ${name}`,
+          disabled: name === wm.focusedWorkspace?.name,
+          onClick: () => {
+            onMove();
+            moveWindow(wm, window, name);
+          },
+        },
+        name,
       ),
     ),
   );
@@ -62,10 +96,11 @@ export function FocusedWindow({ wm }) {
     h(
       Tooltip,
       {
-        content: h(Info, {
-          title: window.title || window.processName,
-          hints: [['Click', 'toggle floating']],
-        }),
+        content: close => [
+          h(Info, { key: 'title', title: window.title || window.processName }),
+          h(MoveTo, { key: 'move', wm, window, onMove: close }),
+          h(Info, { key: 'hints', hints: [['Click', 'toggle floating']] }),
+        ],
       },
       h(
         'button',

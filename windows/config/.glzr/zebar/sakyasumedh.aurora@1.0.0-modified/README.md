@@ -3,7 +3,8 @@
 Floating three-island top bar for Zebar + GlazeWM.
 
 - **Left island**: Windows logo (click = Start menu, right-click = Settings), workspaces
-  (click to focus, scroll to cycle), focused window (click = toggle floating).
+  (click to focus, right-click = move the focused window there, scroll to cycle), focused
+  window (click = toggle floating, hover to move it to any workspace).
 - **Center island**: date + time (click = calendar / notification center, right-click = date settings).
 - **Right island**: Claude Code sessions (red: needs you, green: done, yellow: working,
   grey: idle; hover for their titles, click = choose one in tmux, click a title = go to its
