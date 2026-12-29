@@ -63,7 +63,8 @@
       "git branch --set-upstream-to *",
       "git branch -u *",
       "git-branch-merged -d *",
-      "git-branch-merged --delete *"
+      "git-branch-merged --delete *",
+      "claude-sessions usage"
     ]
   },
   "enabledPlugins": {

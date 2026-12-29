@@ -8,6 +8,7 @@
   claude-sessions tmux-status  counts for tmux's status bar
   claude-sessions watch        a line of JSON per change, for Zebar's widgets;
                                stops when its stdin closes
+  claude-sessions usage        how much of the Claude plan is used, as JSON
 
 The current client is the one last used, unless --client names another.
 
@@ -16,8 +17,8 @@ also remembers which finished sessions you haven't looked at. One counts as
 looked at once its tmux pane is on screen in a focused terminal, or it gets a
 new prompt. Sessions in the desktop app have no pane, so only a prompt counts.
 
-`watch` also keeps how much of the Claude plan is used up to date, in the file
-that the status line writes. The status line only runs in terminal sessions.
+`watch` and `usage` share what Claude Code last said about the plan, so either
+one asking updates the other.
 """
 
 from __future__ import annotations
@@ -56,7 +57,9 @@ MAX_AGE = 30
 POLL_SECONDS = 2
 # A finished session nobody returned to stops asking for attention
 DONE_FOR = 24 * 3600
+# How old the plan usage can get in `watch`, and in what `usage` prints
 USAGE_SECONDS = 5 * 60
+FRESH_USAGE_SECONDS = 60
 
 PANE_FORMAT = (
     "#{pane_pid}\t#{pane_id}\t#{session_name}:#{window_index}.#{pane_index}"
@@ -279,8 +282,7 @@ USAGE_WINDOWS = {
 
 
 def parse_usage(text: str, now: float) -> dict[str, dict]:
-    """The limits in what `/usage` prints, in the status line's format. Empty
-    without a plan."""
+    """The limits in what `/usage` prints, by window. Empty without a plan."""
     limits = {}
     for match in USAGE_LINE.finditer(text):
         limit = {"used_percentage": int(match["percent"])}
@@ -304,19 +306,42 @@ def iso(timestamp: float) -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(timestamp))
 
 
-def refresh_usage() -> None:
+def saved_usage() -> dict | None:
+    try:
+        saved = json.loads(usage_file().read_text())
+        return saved if saved["updated_at_epoch"] >= 0 else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def fresh_usage(now: float) -> dict | None:
+    """The saved limits, unless they are too old for `usage`."""
+    saved = saved_usage()
+    if saved and 0 <= now - saved["updated_at_epoch"] < FRESH_USAGE_SECONDS:
+        return saved
+    return None
+
+
+def refresh_usage(for_command: bool = False) -> None:
     """Asks Claude Code for the limits, unless anyone did recently. `/usage` runs
-    without a model, so it doesn't use any of the plan."""
+    without a model, so it doesn't use any of the plan.
+
+    `usage` waits for whoever is asking already, and asks again after a failure.
+    `watch` does neither, so it doesn't keep asking on a machine without a plan."""
     directory = cache_dir()
     directory.mkdir(parents=True, exist_ok=True)
     asked = directory / "usage-asked"
     with open(directory / "usage-lock", "w") as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(lock, fcntl.LOCK_EX | (0 if for_command else fcntl.LOCK_NB))
         except BlockingIOError:
             return
         now = time.time()
-        if asked.exists() and 0 <= now - asked.stat().st_mtime < USAGE_SECONDS:
+        if for_command:
+            recent = fresh_usage(now) is not None
+        else:
+            recent = asked.exists() and 0 <= now - asked.stat().st_mtime < USAGE_SECONDS
+        if recent:
             return
         asked.touch()
         # Without hooks, plugins, MCP servers and tools, to start faster
@@ -341,15 +366,33 @@ def keep_usage_fresh() -> None:
         time.sleep(USAGE_SECONDS / 10)
 
 
+def print_usage() -> int:
+    try:
+        refresh_usage(for_command=True)
+    except (OSError, ValueError) as error:
+        # The sandbox makes the cache read-only
+        print(f"claude-sessions: {error}", file=sys.stderr)
+    # Old limits would look like current ones
+    saved = fresh_usage(time.time())
+    if saved is None:
+        print(
+            "claude-sessions: `claude -p /usage` gave no plan limits. It can't in a"
+            " sandbox or without a Claude plan.",
+            file=sys.stderr,
+        )
+        return 1
+    print(json.dumps(saved))
+    return 0
+
+
 def current_usage(now: float) -> dict | None:
     """How much of a Claude plan's limits is used, or nothing without a plan,
-    because only plans have these limits. A gateway that bills in dollars
-    reports `spend_limit`."""
+    because only plans have these limits."""
+    saved = saved_usage()
+    if saved is None:
+        return None
     try:
-        saved = json.loads(usage_file().read_text())
         limits = saved["rate_limits"]
-        if "spend_limit" in limits:
-            return None
         windows = []
         for key in ("five_hour", "seven_day"):
             if key not in limits:
@@ -365,7 +408,7 @@ def current_usage(now: float) -> dict | None:
                 }
             )
         updated = saved["updated_at_epoch"]
-    except (OSError, ValueError, KeyError, TypeError):
+    except (ValueError, KeyError, TypeError):
         return None
     # Once every window has ended, the numbers say nothing about now
     if all(window["resets"] is None for window in windows):
@@ -555,6 +598,7 @@ def main() -> int:
     commands.add_parser(
         "watch", help="print JSON whenever something changes, until stdin closes"
     )
+    commands.add_parser("usage", help="how much of the Claude plan is used, as JSON")
     # For the list and the preview of `pick`
     commands.add_parser("rows")
     commands.add_parser("preview").add_argument("pane")
@@ -567,6 +611,8 @@ def main() -> int:
         return popup(arguments.client)
     if arguments.command == "go":
         return go(arguments.pane, arguments.client)
+    if arguments.command == "usage":
+        return print_usage()
     if arguments.command == "watch":
         watch()
     elif arguments.command == "preview":

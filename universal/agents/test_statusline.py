@@ -26,7 +26,6 @@ def context_window(tokens: int, size: int, used_percentage=None) -> dict:
 
 class StatuslineContextTest(unittest.TestCase):
     def setUp(self):
-        # The script caches rate limits under ~/.cache
         self._home = tempfile.TemporaryDirectory()
 
     def tearDown(self):

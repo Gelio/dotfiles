@@ -4,23 +4,7 @@
 
 input=$(cat)
 
-# Save plan usage limits (% used and reset time per window) so agents can
-# check how close they are to a limit. Every open session renders its own
-# copy of the limits, as of its last API response, so stamp them with the
-# transcript's last write and keep whichever copy is newest.
-limits_file=~/.cache/claude-rate-limits.json
-limits_transcript=$(jq -r '.transcript_path // empty' <<<"$input")
-if [[ "$(uname)" == "Darwin" ]]; then
-  limits_epoch=$(stat -f %m "$limits_transcript" 2>/dev/null)
-else
-  limits_epoch=$(stat -c %Y "$limits_transcript" 2>/dev/null)
-fi
-cached_epoch=$(jq -r '.updated_at_epoch // 0' "$limits_file" 2>/dev/null)
-if [[ -n "$limits_epoch" ]] && jq -e '.rate_limits' <<<"$input" >/dev/null 2>&1 &&
-  [[ "$limits_epoch" -ge "${cached_epoch:-0}" ]]; then
-  jq -c --argjson at "$limits_epoch" '{updated_at: ($at | todate), updated_at_epoch: $at, rate_limits: (.rate_limits | map_values(if .resets_at then .resets_at_iso = (.resets_at | todate) else . end))}' \
-    <<<"$input" >"$limits_file.$$" 2>/dev/null && mv "$limits_file.$$" "$limits_file"
-fi
+transcript=$(jq -r '.transcript_path // empty' <<<"$input")
 
 # One value per line, so empty values keep their place.
 {
@@ -70,8 +54,8 @@ fi
 # The conversation's title: the latest /rename, else the title Claude Code
 # generated. grep keeps jq off the rest of a long transcript.
 title=""
-if [[ -f "$limits_transcript" ]]; then
-  title=$(grep -E '"type": ?"(custom-title|ai-title)"' "$limits_transcript" 2>/dev/null |
+if [[ -f "$transcript" ]]; then
+  title=$(grep -E '"type": ?"(custom-title|ai-title)"' "$transcript" 2>/dev/null |
     jq -rs '
       (map(select(.type == "custom-title") | .customTitle // empty) | last)
       // (map(select(.type == "ai-title") | .aiTitle // empty) | last)
