@@ -70,12 +70,13 @@ label for this machine, from `~/.config/dotfiles/local/device-relay.json`:
 
 ## Layout
 
-| Source                        | Installed as                                                                                                                       |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `home/.agents/skills/<name>/` | `~/.agents/skills/<name>/` (Codex reads this directly)                                                                             |
-| `home/.claude/skills/<name>`  | `~/.claude/skills/<name>`, a link to the shared skill                                                                              |
-| `vendored-skills.json`        | Upstream repo, folder and pinned commit of each vendored skill                                                                     |
-| `personal/`                   | Linked into `~` only with the `personal` group: instructions for a personal Claude subscription, such as reading plan usage limits |
+| Source                        | Installed as                                                                                                                                         |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `home/.agents/skills/<name>/` | `~/.agents/skills/<name>/` (Codex reads this directly)                                                                                               |
+| `home/.claude/skills/<name>`  | `~/.claude/skills/<name>`, a link to the shared skill                                                                                                |
+| `mods/<name>/`                | Claude Code mods, loaded through a link in `home/.claude/skills/`. `quote-selection` adds `/quote`, on `ctrl+x q` in `home/.claude/keybindings.json` |
+| `vendored-skills.json`        | Upstream repo, folder and pinned commit of each vendored skill                                                                                       |
+| `personal/`                   | Linked into `~` only with the `personal` group: instructions for a personal Claude subscription, such as reading plan usage limits                   |
 
 Edit authored skills under `home/.agents/skills/`.
 
