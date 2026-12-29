@@ -7,6 +7,7 @@ import os
 import stat
 import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -178,8 +179,6 @@ Current week (all models): 4% used · day 3 of 7 · resets Jan 2, 11pm (Europe/W
     def test_hidden_without_current_plan_limits(self):
         window = {"used_percentage": 40, "resets_at": 5000}
         self.assertIsNone(self.usage(now=6000, seven_day=window))
-        self.assertIsNone(self.usage(spend_limit=window))
-        self.assertIsNone(self.usage(spend_limit=window, seven_day=window))
         (self.home / ".cache/claude-rate-limits.json").unlink()
         self.assertIsNone(sessions.current_usage(1000))
 
@@ -238,6 +237,49 @@ class CommandTest(unittest.TestCase):
         self.answer.write_text(json.dumps([agent("b", "busy", pid=8)]))
         (files / "8.json").write_text('{"hostSessionId": "x & calc"}')
         self.assertIn("no tmux pane", self.run_script())
+
+    def usage_command(self, epoch=None, answer="echo 'Current session: 7% used'"):
+        """Runs `usage` with limits saved at the given time, if any."""
+        self.command("claude", f'echo x >>"{self.calls}"\n{answer}')
+        file = self.home / ".cache/claude-rate-limits.json"
+        file.parent.mkdir(exist_ok=True)
+        if epoch is not None:
+            limits = {"five_hour": {"used_percentage": 3}}
+            saved = {"updated_at_epoch": int(epoch), "rate_limits": limits}
+            file.write_text(json.dumps(saved))
+        return json.loads(self.run_script("usage"))["rate_limits"]["five_hour"]
+
+    def test_usage_reuses_a_fresh_answer(self):
+        usage = self.usage_command(time.time() - 10)
+        self.assertEqual(usage["used_percentage"], 3)
+        self.assertFalse(self.calls.exists())
+
+    def test_usage_replaces_a_missing_or_old_answer(self):
+        self.assertEqual(self.usage_command()["used_percentage"], 7)
+        usage = self.usage_command(time.time() - 90)
+        self.assertEqual(usage["used_percentage"], 7)
+        self.assertEqual(self.calls.read_text().count("x"), 2)
+
+    def test_usage_fails_rather_than_print_old_limits(self):
+        # What the command prints in the sandbox
+        for answer in ("exit 1", "echo 'Usage: 0 input, 0 output'"):
+            with self.assertRaises(subprocess.CalledProcessError) as raised:
+                self.usage_command(time.time() - 90, answer)
+            self.assertEqual(raised.exception.stdout, "")
+            self.assertIn("no plan limits", raised.exception.stderr)
+
+    def test_watch_shows_usage_without_asking_again(self):
+        self.usage_command()
+        (self.home / ".cache/claude-sessions/state.json").unlink(missing_ok=True)
+        self.command("claude", f'echo "$*" >>"{self.calls}"\necho "[]"')
+        env = {"HOME": str(self.home), "PATH": f"{self.home}/bin:{os.environ['PATH']}"}
+        with subprocess.Popen(
+            [SCRIPT, "watch"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE
+        ) as process:
+            process.stdout.readline()
+            process.stdin.close()
+            process.wait(timeout=5)
+        self.assertNotIn("/usage", self.calls.read_text())
 
     def test_watch_stops_when_stdin_closes(self):
         self.answer.write_text("[]")

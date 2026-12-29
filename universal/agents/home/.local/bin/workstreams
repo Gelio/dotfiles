@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """List session-handoff workstreams, most recently touched first.
 
-Reads .claude/tracking/ and .claude/handoffs/ in the main worktree (see the
-session-handoff skill's REFERENCE.md). Hides workstreams whose Status starts
+Reads tracking/ and handoffs/ in .claude/g-workstreams/ of the main worktree (see
+the session-handoff skill's REFERENCE.md). Hides workstreams whose Status starts
 with `done` unless --all is given. Colors output on a terminal unless NO_COLOR
 is set.
 """
@@ -88,9 +88,9 @@ def main() -> None:
     def paint(code: str, text: str) -> str:
         return f"{code}{text}{RESET}" if color else text
 
-    claude_dir = main_worktree_root() / ".claude"
-    tracking_dir = claude_dir / "tracking"
-    handoffs = newest_handoffs(claude_dir / "handoffs")
+    workstreams_dir = main_worktree_root() / ".claude/g-workstreams"
+    tracking_dir = workstreams_dir / "tracking"
+    handoffs = newest_handoffs(workstreams_dir / "handoffs")
 
     rows = []  # (sort key, name, last, status, done)
     trackers = sorted(tracking_dir.glob("*.md")) if tracking_dir.is_dir() else []
@@ -118,7 +118,7 @@ def main() -> None:
     if not shown:
         hidden = len(rows) - len(shown)
         extra = f" ({hidden} done; --all shows them)" if hidden else ""
-        print(paint(DIM, f"No active workstreams in {claude_dir}{extra}"))
+        print(paint(DIM, f"No active workstreams in {workstreams_dir}{extra}"))
         return
 
     width = max(len(r[1]) for r in shown)
