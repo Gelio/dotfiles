@@ -1,11 +1,26 @@
 ---
 name: writing-for-agents
-description: Writing documents for agents. Use when creating or editing skills, or modifying AGENTS.md or CLAUDE.md.
+description: Writing documents for agents. Instructions go in AGENTS.md and skills in .agents/skills/, where every agent reads them; CLAUDE.md and .claude/ only point there. Use when creating or editing skills, AGENTS.md or CLAUDE.md (/init included), or saving a lasting instruction for agents in a repo.
+metadata:
+  credits: "Forked from writing-for-agents by Matt Pocock, https://github.com/mattpocock/skills/tree/main/skills/productivity/writing-for-agents"
 ---
 
 Reference for writing any document an agent consumes: a skill, an `AGENTS.md` / `CLAUDE.md`, a doc reached by a pointer. The packaging differs; the writing does not: the same levers make each one predictable, since the agent takes the same _process_ every run rather than producing the same output.
 
 When the document you're writing is a skill, read [`SKILL-MECHANICS.md`](SKILL-MECHANICS.md) for frontmatter, invocation choice, and router skills.
+
+## Where the files go
+
+Keep every document **harness-agnostic**: stored where any agent finds it, and worded without tool names only one harness has.
+
+- **Instructions** go in `AGENTS.md`, at the root or in a subdirectory. Next to each, add a `CLAUDE.md` with the line `@AGENTS.md`; below it goes only what Claude Code alone needs.
+- **Skills** go in `.agents/skills/<name>/`, which Codex reads directly. Claude Code only looks in `.claude/skills/`, so link each skill there: `ln -s ../../.agents/skills/<name> .claude/skills/<name>`.
+- **Longer docs** for agents go in `.agents/docs/`, unless the repo already has a place for them.
+- **`.claude/`** holds the rest of what is Claude Code's own: settings, hooks and those links.
+
+A repo's own convention wins. One with a checkout on Windows itself (not WSL) or in Android's shared storage can't rely on symlinks: there, `.claude/skills/<name>/SKILL.md` is a generated stub, a plain file with the skill's front matter and a line that sends the agent to the real one.
+
+When a repo still keeps shared instructions in `CLAUDE.md` or skills in `.claude/skills/`, suggest the move and make it once the user agrees. Leave repos the user doesn't own as they are.
 
 ## Context pointers
 
