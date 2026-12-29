@@ -24,6 +24,10 @@ config.color_scheme = "Catppuccin Mocha"
 local scheme = wezterm.color.get_builtin_schemes()[config.color_scheme]
 config.command_palette_bg_color = scheme.background
 config.command_palette_fg_color = scheme.foreground
+-- Catppuccin turns colors 16 and 17 into peach and rosewater, but programs that
+-- use 256 colors expect the standard black and navy there. Claude Code's link
+-- tooltip, black on white, became peach on white
+config.colors = { indexed = { [16] = "#000000", [17] = "#00005f" } }
 
 config.audible_bell = "Disabled"
 -- No title bar, but keep the borders so the window can still be resized
