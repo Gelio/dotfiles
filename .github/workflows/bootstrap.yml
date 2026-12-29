@@ -66,8 +66,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-26]
+        # GitHub often has no free macOS runner, and cancels a job after 15
+        # minutes of waiting. So macOS gets one job, and only on pull requests,
+        # where someone sees the result
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04", "macos-26"]' || '["ubuntu-24.04"]') }}
         setup: [default-groups, all-groups, no-groups]
+        exclude:
+          - os: macos-26
+            setup: default-groups
+          - os: macos-26
+            setup: no-groups
         include:
           - setup: default-groups
             miserc: ""

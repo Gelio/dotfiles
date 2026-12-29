@@ -45,3 +45,6 @@ no secrets, employer names or other machine-specific details.
 - `git add` a new file under `universal/agents/home/` before applying: only
   files in git are linked.
 - Commit subjects follow Conventional Commits, such as `fix(nvim): …`.
+- Merge a PR without its macOS CI job if GitHub cancelled that job for lack of a
+  runner ("not acquired by Runner" in `gh run view`). Don't rerun it. If the job
+  ran and failed, fix the cause first.
