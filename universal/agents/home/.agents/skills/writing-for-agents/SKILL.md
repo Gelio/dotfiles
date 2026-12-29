@@ -14,7 +14,7 @@ When the document you're writing is a skill, read [`SKILL-MECHANICS.md`](SKILL-M
 Keep every document **harness-agnostic**: stored where any agent finds it, and worded without tool names only one harness has.
 
 - **Instructions** go in `AGENTS.md`, at the root or in a subdirectory. Next to each, add a `CLAUDE.md` with the line `@AGENTS.md`; below it goes only what Claude Code alone needs.
-- **Skills** go in `.agents/skills/<name>/`, which Codex reads directly. Claude Code only looks in `.claude/skills/`, so link each skill there: `ln -s ../../.agents/skills/<name> .claude/skills/<name>`.
+- **Skills** go in `.agents/skills/<name>/`, which Codex reads directly. Claude Code only looks in `.claude/skills/`, so link each skill there: `mkdir -p .claude/skills && ln -s ../../.agents/skills/<name> .claude/skills/<name>`.
 - **Longer docs** for agents go in `.agents/docs/`, unless the repo already has a place for them.
 - **`.claude/`** holds the rest of what is Claude Code's own: settings, hooks and those links.
 
