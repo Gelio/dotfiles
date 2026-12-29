@@ -132,3 +132,17 @@ scripts and `stowed/` folder.
   Terminal config copied into Windows, plus WSL helper scripts.
 - [Coding agents](universal/agents/README.md): skills and settings for Claude
   Code and Codex, from mise's `ai` group.
+
+### Claude Code cloud environments
+
+`universal/cloud-setup.sh` installs mise and the tools that each cloned `Gelio/*`
+repo pins in its own `mise.toml`. It skips repos of other owners, because
+trusting a mise config lets it run commands. None of the tools or dotfiles above
+are installed. To use it, add this line to the environment's setup script:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Gelio/dotfiles/main/universal/cloud-setup.sh | bash || true
+```
+
+A repo that needs more, such as `bun install`, runs it from a `postinstall` hook
+in its `mise.toml`.
