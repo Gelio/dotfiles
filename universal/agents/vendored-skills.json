@@ -88,6 +88,7 @@
   "writing-for-agents": {
     "repo": "mattpocock/skills",
     "path": "skills/productivity/writing-for-agents",
-    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
+    "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643",
+    "fork": true
   }
 }
