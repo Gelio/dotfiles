@@ -26,14 +26,14 @@ class WorkstreamsTest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.repo = Path(self._tmp.name)
         subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
-        (self.repo / ".claude/tracking").mkdir(parents=True)
-        (self.repo / ".claude/handoffs").mkdir()
+        (self.repo / ".claude/g-workstreams/tracking").mkdir(parents=True)
+        (self.repo / ".claude/g-workstreams/handoffs").mkdir()
 
     def tearDown(self):
         self._tmp.cleanup()
 
     def write(self, rel: str, text: str) -> Path:
-        path = self.repo / ".claude" / rel
+        path = self.repo / ".claude/g-workstreams" / rel
         path.write_text(text)
         return path
 

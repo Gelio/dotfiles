@@ -3,7 +3,3 @@
 # Python bytecode cache
 __pycache__/
 *.py[cod]
-
-# Written by the session-handoff skill (universal/agents/home/.agents/skills)
-/.claude/handoffs/
-/.claude/tracking/

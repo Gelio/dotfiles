@@ -23,11 +23,11 @@ Paths are relative to the main worktree's root,
 `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`, so
 sessions in every worktree share one set of files.
 
-- Trackers: `.claude/tracking/<workstream>.md`
-- Handoffs: `.claude/handoffs/YYYY-MM-DD-HHMM-<slug>.md`
+- Trackers: `.claude/g-workstreams/tracking/<workstream>.md`
+- Handoffs: `.claude/g-workstreams/handoffs/YYYY-MM-DD-HHMM-<slug>.md`
 
-Whether these are gitignored is the repo's call; keep its ignore rules as they
-are.
+`~/.config/git/ignore` ignores `.claude/g-workstreams/` in every repo, so add no
+ignore rules to the repo itself.
 
 ## Lookups
 
@@ -36,14 +36,14 @@ date and Status, most recently touched first, hiding `done` ones; `--all`
 includes them, `--names` prints only names. The raw lookups behind it:
 
 - Workstreams and their status:
-  `grep -H '^\*\*Status:\*\*' .claude/tracking/*.md`. A status starting with
-  `done` closes the workstream. A missing `.claude/tracking/` means no trackers
+  `grep -H '^\*\*Status:\*\*' .claude/g-workstreams/tracking/*.md`. A status starting with
+  `done` closes the workstream. A missing `.claude/g-workstreams/tracking/` means no trackers
   yet.
 - Workstreams that have handoffs but no tracker predate trackers:
-  `grep -h '^workstream: ' .claude/handoffs/*.md | sort -u`, minus the tracked
+  `grep -h '^workstream: ' .claude/g-workstreams/handoffs/*.md | sort -u`, minus the tracked
   ones.
 - Newest handoff of a workstream:
-  `grep -lx 'workstream: <name>' .claude/handoffs/*.md | sort | tail -1`.
+  `grep -lx 'workstream: <name>' .claude/g-workstreams/handoffs/*.md | sort | tail -1`.
 
 ## State commands
 

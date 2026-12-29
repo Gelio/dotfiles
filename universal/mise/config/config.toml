@@ -83,6 +83,9 @@ mode = "symlink-each"
 "~/.gitconfig/dotfiles-include" = { block = '''
 [include]
   path = "~/.config/git.gitconfig"''' }
+# What the session-handoff skill writes in every repo. Claude Code adds its own
+# lines to this file, outside the block
+"~/.config/git/ignore/dotfiles-workstreams" = { block = "**/.claude/g-workstreams/" }
 # The tool groups link their shell snippets into ~/.bashrc.d, so ~/.bashrc
 # has to source them. Machine-specific setup in ~/.bashrc stays outside the block
 "~/.bashrc/dotfiles-bashrc-d" = { block = '''
