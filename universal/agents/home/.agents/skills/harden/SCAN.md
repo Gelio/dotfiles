@@ -37,7 +37,7 @@ Check each group against today's repo and drop those already prevented. A rule t
 Show the user a table, by how often it happened times what each time cost:
 
 | Mistake | Seen | Cost | Prevent it by |
-| --- | --- | --- | --- |
+| ------- | ---- | ---- | ------------- |
 
 "Seen" has a count, with dates. "Prevent it by" names the level and the concrete check. Under the table, list what you dropped and why, one line each, and how many sessions you covered.
 
