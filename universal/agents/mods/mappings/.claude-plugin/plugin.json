@@ -1,0 +1,6 @@
+{
+  "name": "mappings",
+  "version": "0.1.0",
+  "description": "/mappings lists the keyboard mappings that mods add. Mods register theirs with $.mappings.register",
+  "types": "./types/index.d.ts"
+}

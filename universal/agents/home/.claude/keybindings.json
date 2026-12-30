@@ -5,7 +5,8 @@
     {
       "context": "Chat",
       "bindings": {
-        "ctrl+x q": "command:quote"
+        "ctrl+x q": "command:quote",
+        "ctrl+x ?": "command:mappings"
       }
     }
   ]
