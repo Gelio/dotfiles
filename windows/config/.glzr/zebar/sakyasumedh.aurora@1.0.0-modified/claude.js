@@ -181,7 +181,13 @@ function clockTime(timestamp) {
   return `${date.toLocaleDateString('en', { weekday: 'short' })} ${time}`;
 }
 
-function keepAwakeRows({ awake, off, leases, updates_paused_until: pausedUntil }) {
+function keepAwakeRows({
+  awake,
+  off,
+  leases,
+  updates_paused_until: pausedUntil,
+  updates_known: updatesKnown,
+}) {
   const holders = off ? 0 : leases.length;
   let sleep = 'allowed';
   if (awake) {
@@ -191,9 +197,11 @@ function keepAwakeRows({ awake, off, leases, updates_paused_until: pausedUntil }
   } else if (holders) {
     sleep = 'allowed, although sessions are working';
   }
+  let updates = updatesKnown ? 'not paused' : 'unknown';
+  if (pausedUntil) updates = `paused until ${clockTime(pausedUntil)}`;
   return [
     ['Sleep', off ? `${sleep} (keep-awake is off)` : sleep],
-    ['Updates', pausedUntil ? `paused until ${clockTime(pausedUntil)}` : 'not paused'],
+    ['Updates', updates],
   ];
 }
 

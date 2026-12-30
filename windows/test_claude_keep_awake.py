@@ -55,6 +55,20 @@ class LeaseTest(unittest.TestCase):
                 self.send(**event)
                 self.assertFalse(self.awake())
 
+    def test_a_tool_call_replaces_a_lost_lease(self):
+        self.send("UserPromptSubmit")
+        self.send("StopFailure", error="server_error")
+        self.assertFalse(self.awake())
+        self.send("PostToolUse")
+        self.assertTrue(self.awake())
+        self.send("Stop")
+        self.assertFalse(self.awake())
+
+    def test_a_tool_call_keeps_a_valid_lease(self):
+        self.send("UserPromptSubmit")
+        self.send("PostToolUse")
+        self.assertTrue(self.awake(after=keep_awake.TURN_LEASE - 1))
+
     def test_background_work_holds_for_a_while(self):
         self.send("Stop", background_tasks=[TASK])
         self.assertTrue(self.awake())
@@ -85,7 +99,7 @@ class LeaseTest(unittest.TestCase):
         self.send("UserPromptSubmit", session="a", cwd="/x/app")
         self.send("StopFailure", session="b", error="rate_limit")
         self.send("Stop", session="c", background_tasks=[TASK])
-        with mock.patch.object(keep_awake, "updates_paused_until", return_value=None):
+        with mock.patch.object(keep_awake, "read_update_settings", return_value=None):
             later = NOW + 3 * keep_awake.HOUR
             status = keep_awake.read_status(self.dir, later)
         self.assertEqual(
@@ -97,6 +111,11 @@ class LeaseTest(unittest.TestCase):
         text = keep_awake.describe(status, task_registered=False)
         self.assertIn("may sleep, although sessions are working", text)
         self.assertIn("app: working", text)
+        self.assertIn("Updates:  unknown", text)
+        status["updates_known"] = True
+        self.assertIn(
+            "Updates:  not paused", keep_awake.describe(status, task_registered=True)
+        )
 
     @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
     def test_awake_only_while_the_watcher_lives(self):
