@@ -6,11 +6,14 @@ Defaults, unless the user says otherwise: the current repo, the last 30 days.
 
 Start with what the user typed. Corrections, repeated requests and "why didn't you…" are the strongest signal, and take a fraction of the size of whole transcripts.
 
-Claude Code keeps a folder per working directory in `~/.claude/projects/`, named after its path with every character but letters and digits turned into `-`. Worktrees have folders of their own, which the leading and trailing `*` cover:
+Claude Code keeps a folder per working directory in `~/.claude/projects/`, named after its path with every character but letters and digits turned into `-`. Worktrees have folders of their own; add those kept outside `.claude/worktrees/`:
 
 ```bash
-find ~/.claude/projects -path '*<repo-folder-name>*' -name '*.jsonl' -not -path '*/subagents/*' -mtime -30 -exec jq -r '
+repo=$(git worktree list --porcelain | sed -n '1s/^worktree //p' | tr -c '[:alnum:]\n' '-')
+find ~/.claude/projects \( -path "*/$repo/*" -o -path "*/$repo--claude-worktrees-*" \) \
+  -name '*.jsonl' -not -path '*/subagents/*' -mtime -30 -exec jq -r '
   select((.origin // .attachment.origin).kind? == "human")
+  | select(.timestamp > (now - 30 * 86400 | todate))
   | [.timestamp[:10], .sessionId[:8],
      ((.message.content // .attachment.prompt)
       | if type == "string" then . else map(.text // "") | join(" ") end
