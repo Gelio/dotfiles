@@ -84,17 +84,18 @@ Edit authored skills under `home/.agents/skills/`.
 
 `ctrl+x ?` lists the mappings that mods add:
 
-| Mod               | Mappings                                                                                                                                                                                                                                              |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mappings`        | `ctrl+x ?` opens that list                                                                                                                                                                                                                            |
-| `quote-selection` | `ctrl+x q` quotes the selected transcript text in the prompt                                                                                                                                                                                          |
-| `transcript-nav`  | `ctrl+x k` and `ctrl+x j` jump to your previous and next prompt. While scrolled back, the status line shows the position, such as `~412/1830 23%, 1418 lines below`. A `~` means that some rows have not been drawn yet, so their lines are estimates |
+| Mod               | Mappings                                                                                                                                                                                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mappings`        | `ctrl+x ?` opens and closes that list. `ctrl+x l` goes to the open pane and `ctrl+x h` back to the prompt. The list's header is highlighted while it has the keyboard                                                                                         |
+| `quote-selection` | `ctrl+x q` quotes the selected transcript text in the prompt                                                                                                                                                                                                  |
+| `transcript-nav`  | `ctrl+x k` and `ctrl+x j` jump to your previous and next prompt. While scrolled back, the prompt's top border shows the position, such as `~412/1830 23%, 1418 lines below`. A `~` means that some rows have not been drawn yet, so their lines are estimates |
 
 A new mod gets its mappings into the list in one of two ways:
 
 - **A command** that `home/.claude/keybindings.json` binds is listed by itself,
   with the command's description. Running a command scrolls the transcript to
-  the bottom.
+  the bottom. Bind it in the `Pane` context too if it should work while a pane
+  has the keyboard.
 - **A `ui.key` hook** needs no command. Put `"dependencies": ["mappings"]` in the
   mod's `plugin.json` and register the keys in `session.start`:
 
