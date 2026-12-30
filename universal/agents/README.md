@@ -70,15 +70,43 @@ label for this machine, from `~/.config/dotfiles/local/device-relay.json`:
 
 ## Layout
 
-| Source                        | Installed as                                                                                                                                         |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `home/.agents/skills/<name>/` | `~/.agents/skills/<name>/` (Codex reads this directly)                                                                                               |
-| `home/.claude/skills/<name>`  | `~/.claude/skills/<name>`, a link to the shared skill                                                                                                |
-| `mods/<name>/`                | Claude Code mods, loaded through a link in `home/.claude/skills/`. `quote-selection` adds `/quote`, on `ctrl+x q` in `home/.claude/keybindings.json` |
-| `vendored-skills.json`        | Upstream repo, folder and pinned commit of each vendored skill                                                                                       |
-| `personal/`                   | Linked into `~` only with the `personal` group: instructions for a personal Claude subscription, such as reading plan usage limits                   |
+| Source                        | Installed as                                                                                                                       |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `home/.agents/skills/<name>/` | `~/.agents/skills/<name>/` (Codex reads this directly)                                                                             |
+| `home/.claude/skills/<name>`  | `~/.claude/skills/<name>`, a link to the shared skill                                                                              |
+| `mods/<name>/`                | Claude Code mods, loaded through a link in `home/.claude/skills/`. See [Claude Code mods](#claude-code-mods)                       |
+| `vendored-skills.json`        | Upstream repo, folder and pinned commit of each vendored skill                                                                     |
+| `personal/`                   | Linked into `~` only with the `personal` group: instructions for a personal Claude subscription, such as reading plan usage limits |
 
 Edit authored skills under `home/.agents/skills/`.
+
+## Claude Code mods
+
+`ctrl+x ?` lists the mappings that mods add:
+
+| Mod               | Mappings                                                                                                                                                                                                                                              |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mappings`        | `ctrl+x ?` opens that list                                                                                                                                                                                                                            |
+| `quote-selection` | `ctrl+x q` quotes the selected transcript text in the prompt                                                                                                                                                                                          |
+| `transcript-nav`  | `ctrl+x k` and `ctrl+x j` jump to your previous and next prompt. While scrolled back, the status line shows the position, such as `~412/1830 23%, 1418 lines below`. A `~` means that some rows have not been drawn yet, so their lines are estimates |
+
+A new mod gets its mappings into the list in one of two ways:
+
+- **A command** that `home/.claude/keybindings.json` binds is listed by itself,
+  with the command's description. Running a command scrolls the transcript to
+  the bottom.
+- **A `ui.key` hook** needs no command. Put `"dependencies": ["mappings"]` in the
+  mod's `plugin.json` and register the keys in `session.start`:
+
+  ```ts
+  await $.mappings.register({ keys: "ctrl+x k", description: "What it does" });
+  ```
+
+  Claude Code passes `ctrl+x` with a letter to mods, except the letters `a`, `d`,
+  `h`, `m`, `o`, `p`, `r` and `y` (as of 2.1.358).
+
+Check a mod with `claude plugin validate <folder>` and
+`claude plugin test <folder>`.
 
 ## `node_modules` in worktrees
 
