@@ -30,7 +30,8 @@ The bar shows how many Claude Code sessions need you, are done, are working or
 are idle, from [`claude-sessions`](../universal/agents/README.md#session-overview).
 Clicking them focuses WezTerm and opens the session picker in tmux; clicking a
 session in the tooltip goes to its pane, or to the session in
-the Claude desktop app. Next to them is how much of the Claude
+the Claude desktop app. A coffee cup means that `claude-keep-awake` keeps
+Windows awake, and the tooltip also says whether updates are paused. Next to them is how much of the Claude
 plan's limits is used, hidden without a plan, such as with an API key or
 billing in dollars. The bar doesn't start WSL when it's off, but keeps it running afterwards, because
 each monitor's bar has a `claude-sessions watch` open.
@@ -49,6 +50,8 @@ each monitor's bar has a `claude-sessions watch` open.
   hooks in `universal/agents/settings-partial.json`. It lets go when the turn
   ends, unless background work is running or the session waits for a usage limit
   to reset. `touch ~/.cache/claude-keep-awake/off` turns it off.
+  `claude-keep-awake status` shows which sessions keep Windows awake, and whether
+  its updates are paused.
 
 ```bash
 ./pause-updates.sh  # asks for administrator rights once

@@ -9,15 +9,20 @@ screen can still turn off, and closing the lid still follows the power plan.
 `watch` also starts the scheduled task that pauses Windows Update, if
 windows/pause-updates.sh registered it.
 
+`claude-keep-awake status` shows which sessions keep Windows awake, and whether
+its updates are paused. With --json, it does so for claude-sessions and Zebar.
+
 Turn it off for a while with `touch ~/.cache/claude-keep-awake/off`.
 """
 
 import fcntl
 import json
 import os
+import re
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 HOUR = 3600
@@ -35,6 +40,7 @@ LINGER_SECONDS = 5 * 60
 PAUSE_UPDATES_EVERY = HOUR
 
 PAUSE_UPDATES_TASK = r"\dotfiles\PauseUpdates"
+UPDATE_SETTINGS = r"HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings"
 # ES_CONTINUOUS | ES_SYSTEM_REQUIRED. Windows drops the request when the
 # process exits, which happens when its stdin closes.
 HOLD_AWAKE = """
@@ -61,6 +67,15 @@ def lease_seconds(event: dict) -> float:
         case "StopFailure" if event.get("error") == "rate_limit":
             return RATE_LIMIT_LEASE
     return 0
+
+
+def lease_reason(event: dict) -> str:
+    match event.get("hook_event_name"):
+        case "Stop":
+            return "background work"
+        case "StopFailure":
+            return "waiting for the usage limit"
+    return "working"
 
 
 def process_start(pid: int) -> str | None:
@@ -97,17 +112,24 @@ def record(event: dict, directory: Path, now: float, pid: int | None) -> bool:
     start = process_start(pid) if pid else None
     temporary = lease.with_suffix(".tmp")
     temporary.write_text(
-        json.dumps({"expires": now + seconds, "pid": pid, "start": start})
+        json.dumps(
+            {
+                "expires": now + seconds,
+                "pid": pid,
+                "start": start,
+                "reason": lease_reason(event),
+                "cwd": event.get("cwd"),
+            }
+        )
     )
     temporary.replace(lease)
     return True
 
 
-def has_lease(directory: Path, now: float) -> bool:
-    """Whether any session is working. Removes leases that ended."""
-    if (directory / "off").exists():
-        return False
-    found = False
+def read_leases(directory: Path, now: float) -> tuple[dict[str, dict], list[Path]]:
+    """The valid leases by session, and the files of those that ended."""
+    valid = {}
+    ended = []
     for lease in directory.glob("*.lease"):
         try:
             data = json.loads(lease.read_text())
@@ -116,10 +138,135 @@ def has_lease(directory: Path, now: float) -> bool:
         pid = data["pid"]
         alive = pid is None or process_start(pid) == data["start"]
         if alive and now < data["expires"]:
-            found = True
+            valid[lease.stem] = data
         else:
-            lease.unlink(missing_ok=True)
-    return found
+            ended.append(lease)
+    return valid, ended
+
+
+def has_lease(directory: Path, now: float) -> bool:
+    """Whether any session is working. Removes leases that ended."""
+    if (directory / "off").exists():
+        return False
+    valid, ended = read_leases(directory, now)
+    for lease in ended:
+        lease.unlink(missing_ok=True)
+    return bool(valid)
+
+
+def is_watching(directory: Path) -> bool:
+    """Whether a watcher holds Windows awake. Trying its lock instead could make
+    a watcher that starts at that moment give up."""
+    try:
+        watcher = json.loads((directory / "watch.json").read_text())
+    except (OSError, ValueError):
+        return False
+    start = process_start(watcher["pid"])
+    return start is not None and start == watcher["start"]
+
+
+def parse_pause(text: str, now: float) -> float | None:
+    """When the pause in what reg.exe prints ends, if it hasn't yet."""
+    match = re.search(r"PauseUpdatesExpiryTime\s+REG_SZ\s+(\S+)", text)
+    if not match:
+        return None
+    try:
+        until = datetime.fromisoformat(match[1]).timestamp()
+    except ValueError:
+        return None
+    return until if until > now else None
+
+
+def windows_output(*command: str) -> str | None:
+    """What a Windows program prints, or None if it fails."""
+    try:
+        result = subprocess.run(
+            command,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=10,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
+def updates_paused_until(now: float) -> float | None:
+    """Also covers a pause set in Windows Settings."""
+    text = windows_output(
+        "reg.exe", "query", UPDATE_SETTINGS, "/v", "PauseUpdatesExpiryTime"
+    )
+    return parse_pause(text or "", now)
+
+
+def read_status(directory: Path, now: float) -> dict:
+    valid, _ = read_leases(directory, now)
+    leases = [
+        {
+            "session": session,
+            "expires": data["expires"],
+            # Leases from before these fields existed don't have them
+            "reason": data.get("reason") or "working",
+            "cwd": data.get("cwd"),
+        }
+        for session, data in valid.items()
+    ]
+    leases.sort(key=lambda lease: -lease["expires"])
+    return {
+        "awake": is_watching(directory),
+        "off": (directory / "off").exists(),
+        "leases": leases,
+        "updates_paused_until": updates_paused_until(now),
+    }
+
+
+def clock(timestamp: float) -> str:
+    return time.strftime("%a %H:%M", time.localtime(timestamp))
+
+
+def describe(status: dict, task_registered: bool) -> str:
+    leases = status["leases"]
+    if status["awake"]:
+        # The watcher takes a few minutes to exit after the last lease
+        held = leases and not status["off"]
+        awake = "kept awake" if held else "kept awake, until a few minutes from now"
+    else:
+        awake = "may sleep"
+    if status["off"]:
+        awake += " (turned off by ~/.cache/claude-keep-awake/off)"
+    elif leases and not status["awake"]:
+        awake += (
+            ", although sessions are working. See ~/.cache/claude-keep-awake/watch.log"
+        )
+    lines = [f"Windows:  {awake}"]
+    if status["updates_paused_until"]:
+        lines.append(f"Updates:  paused until {clock(status['updates_paused_until'])}")
+    elif task_registered:
+        lines.append("Updates:  not paused")
+    else:
+        lines.append(
+            "Updates:  not paused, windows/pause-updates.sh hasn't been run here"
+        )
+    lines.append(f"Sessions: {len(leases) or 'none'}")
+    for lease in leases:
+        project = Path(lease["cwd"]).name if lease["cwd"] else "unknown folder"
+        until = clock(lease["expires"])
+        lines.append(
+            f"  {lease['session'][:8]}  {project}: {lease['reason']}, {until} at most"
+        )
+    return "\n".join(lines)
+
+
+def print_status(as_json: bool) -> None:
+    status = read_status(state_dir(), time.time())
+    if as_json:
+        print(json.dumps(status))
+        return
+    task = windows_output("schtasks.exe", "/query", "/tn", PAUSE_UPDATES_TASK)
+    print(describe(status, task is not None))
 
 
 def pause_updates() -> None:
@@ -146,7 +293,10 @@ def watch() -> None:
             stdin=subprocess.PIPE,
             cwd="/mnt/c",
         )
+        watcher = directory / "watch.json"
         try:
+            pid = os.getpid()
+            watcher.write_text(json.dumps({"pid": pid, "start": process_start(pid)}))
             last_lease = time.time()
             last_pause = float("-inf")
             while holder.poll() is None:
@@ -160,6 +310,7 @@ def watch() -> None:
                     break
                 time.sleep(POLL_SECONDS)
         finally:
+            watcher.unlink(missing_ok=True)
             holder.stdin.close()
             holder.wait()
 
@@ -184,5 +335,9 @@ if __name__ == "__main__":
             hook()
         case ["watch"]:
             watch()
+        case ["status"]:
+            print_status(as_json=False)
+        case ["status", "--json"]:
+            print_status(as_json=True)
         case _:
-            sys.exit(f"usage: {Path(sys.argv[0]).name} hook|watch")
+            sys.exit(f"usage: {Path(sys.argv[0]).name} hook|watch|status [--json]")

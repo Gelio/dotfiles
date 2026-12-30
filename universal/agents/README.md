@@ -112,7 +112,7 @@ counts for them. After a day, done becomes idle. Cloud sessions aren't listed.
   pane, in the tmux client you used last. Clicks in Zebar use them.
 - `claude-sessions watch` prints a line of JSON whenever something changes, until
   its stdin closes. Zebar's widgets use it. It includes how much of the Claude
-  plan is used.
+  plan is used and, in WSL, what `claude-keep-awake status` says.
 - `claude-sessions usage` prints that usage as JSON, at most a minute old, for
   agents that check the limits before larger work. It is excluded from the
   sandbox, which hides the login.

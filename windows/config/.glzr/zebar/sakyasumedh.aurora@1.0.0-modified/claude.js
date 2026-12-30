@@ -174,7 +174,30 @@ function SessionList({ sessions, onOpen }) {
     );
 }
 
-function Sessions({ wm, sessions, counts }) {
+function clockTime(timestamp) {
+  const date = new Date(timestamp * 1000);
+  const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: false });
+  if (date.toDateString() === new Date().toDateString()) return time;
+  return `${date.toLocaleDateString('en', { weekday: 'short' })} ${time}`;
+}
+
+function keepAwakeRows({ awake, off, leases, updates_paused_until: pausedUntil }) {
+  const holders = off ? 0 : leases.length;
+  let sleep = 'allowed';
+  if (awake) {
+    sleep = holders
+      ? `blocked by ${holders} ${holders === 1 ? 'session' : 'sessions'}`
+      : 'blocked for a few more minutes';
+  } else if (holders) {
+    sleep = 'allowed, although sessions are working';
+  }
+  return [
+    ['Sleep', off ? `${sleep} (keep-awake is off)` : sleep],
+    ['Updates', pausedUntil ? `paused until ${clockTime(pausedUntil)}` : 'not paused'],
+  ];
+}
+
+function Sessions({ wm, sessions, counts, keep_awake: keepAwake }) {
   const content = close => [
     h(SessionList, {
       key: 'list',
@@ -185,6 +208,12 @@ function Sessions({ wm, sessions, counts }) {
         else showInDesktopApp(wm, session.desktop);
       },
     }),
+    keepAwake &&
+      h(
+        'section',
+        { key: 'keep-awake' },
+        h(Info, { title: 'Windows', rows: keepAwakeRows(keepAwake) }),
+      ),
     h(Info, { key: 'hints', hints: [['Click', 'choose a session in tmux']] }),
   ];
   return h(
@@ -201,6 +230,7 @@ function Sessions({ wm, sessions, counts }) {
       ...Object.keys(LABELS)
         .filter(status => counts[status])
         .map(status => h('span', { key: status, className: `count ${status}` }, counts[status])),
+      keepAwake?.awake && h('i', { className: 'nf nf-md-coffee awake' }),
     ),
   );
 }
@@ -267,7 +297,7 @@ function Usage({ usage }) {
 }
 
 /**
- * The sessions are hidden while there are none, and the usage without a Claude
+ * The sessions are hidden while there are none and Windows may sleep, and the usage without a Claude
  * plan. Both are hidden while WSL is off.
  */
 export function Claude({ wm }) {
@@ -276,7 +306,7 @@ export function Claude({ wm }) {
   return h(
     React.Fragment,
     null,
-    data.sessions.length > 0 && h(Sessions, { wm, ...data }),
+    (data.sessions.length > 0 || data.keep_awake?.awake) && h(Sessions, { wm, ...data }),
     data.usage && h(Usage, { usage: data.usage }),
   );
 }
