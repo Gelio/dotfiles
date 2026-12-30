@@ -59,6 +59,7 @@ POLL_SECONDS = 2
 DONE_FOR = 24 * 3600
 # How old the plan usage can get in `watch`, and in what `usage` prints
 USAGE_SECONDS = 5 * 60
+KEEP_AWAKE_SECONDS = 15
 FRESH_USAGE_SECONDS = 60
 
 PANE_FORMAT = (
@@ -416,6 +417,24 @@ def current_usage(now: float) -> dict | None:
     return {"windows": windows, "updated": updated}
 
 
+def fetch_keep_awake() -> dict | None:
+    """Whether Windows is kept awake and its updates are paused. The script is
+    only there in WSL."""
+    script = Path.home() / ".local/bin/claude-keep-awake"
+    if not script.exists():
+        return None
+    try:
+        return json.loads(output(str(script), "status", "--json"))
+    except ValueError:
+        return None
+
+
+def keep_awake_fresh(shared: dict) -> None:
+    while True:
+        shared["keep_awake"] = fetch_keep_awake()
+        time.sleep(KEEP_AWAKE_SECONDS)
+
+
 def count(sessions: list[dict]) -> dict[str, int]:
     return {status: sum(s["status"] == status for s in sessions) for status in STATUSES}
 
@@ -564,13 +583,16 @@ def watch() -> None:
     keeps Zebar's port open, and the next Zebar can't show its bars then."""
     # Apart from the loop, because asking takes a few seconds
     threading.Thread(target=keep_usage_fresh, daemon=True).start()
+    # The same, because it runs a Windows program
+    shared = {"keep_awake": None}
+    threading.Thread(target=keep_awake_fresh, args=(shared,), daemon=True).start()
     last = None
     last_write = 0.0
     while True:
         sessions = current_sessions()
         usage = current_usage(time.time())
         line = json.dumps(
-            {"counts": count(sessions), "sessions": sessions, "usage": usage}
+            {"counts": count(sessions), "sessions": sessions, "usage": usage} | shared
         )
         now = time.monotonic()
         # Writing now and then, even without changes, is another way to notice

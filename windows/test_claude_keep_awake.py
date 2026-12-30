@@ -6,10 +6,12 @@ Run with `mise run test`. Nothing here starts a Windows program.
 
 import importlib.machinery
 import importlib.util
+import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = Path(__file__).resolve().parent / "stowed-wsl/.local/bin/claude-keep-awake"
 loader = importlib.machinery.SourceFileLoader("claude_keep_awake", str(SCRIPT))
@@ -78,6 +80,39 @@ class LeaseTest(unittest.TestCase):
             f'{{"expires": {NOW + 100}, "pid": {os.getpid()}, "start": "0"}}'
         )
         self.assertFalse(self.awake())
+
+    def test_status_lists_leases_without_removing_any(self):
+        self.send("UserPromptSubmit", session="a", cwd="/x/app")
+        self.send("StopFailure", session="b", error="rate_limit")
+        self.send("Stop", session="c", background_tasks=[TASK])
+        with mock.patch.object(keep_awake, "updates_paused_until", return_value=None):
+            later = NOW + 3 * keep_awake.HOUR
+            status = keep_awake.read_status(self.dir, later)
+        self.assertEqual(
+            [(lease["session"], lease["reason"]) for lease in status["leases"]],
+            [("a", "working"), ("b", "waiting for the usage limit")],
+        )
+        self.assertFalse(status["awake"])
+        self.assertEqual(len(list(self.dir.glob("*.lease"))), 3)
+        text = keep_awake.describe(status, task_registered=False)
+        self.assertIn("may sleep, although sessions are working", text)
+        self.assertIn("app: working", text)
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
+    def test_awake_only_while_the_watcher_lives(self):
+        self.assertFalse(keep_awake.is_watching(self.dir))
+        pid = os.getpid()
+        for start, watching in ((keep_awake.process_start(pid), True), ("0", False)):
+            (self.dir / "watch.json").write_text(
+                json.dumps({"pid": pid, "start": start})
+            )
+            self.assertEqual(keep_awake.is_watching(self.dir), watching)
+
+    def test_reads_the_update_pause(self):
+        text = "    PauseUpdatesExpiryTime    REG_SZ    1970-01-12T14:46:40Z\r\n"
+        self.assertEqual(keep_awake.parse_pause(text, NOW), NOW + 3600)
+        self.assertIsNone(keep_awake.parse_pause(text, NOW + 3600))
+        self.assertIsNone(keep_awake.parse_pause("", NOW))
 
     def test_off_file(self):
         self.send("UserPromptSubmit")

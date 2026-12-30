@@ -318,6 +318,9 @@ i.nf {
 .claude-sessions .count.working {
   color: var(--yellow);
 }
+.claude-sessions .awake {
+  color: var(--peach);
+}
 
 .claude-usage .window {
   color: var(--text-dim);
