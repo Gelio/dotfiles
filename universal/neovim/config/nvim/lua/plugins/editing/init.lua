@@ -11,6 +11,9 @@ return {
 			-- operator-pending mode.
 			vim.keymap.del({ "o" }, "an")
 			vim.keymap.del({ "o" }, "in")
+			-- NOTE: targets.vim's "around" and "inside" "last" mappings (`il)`) win
+			-- over the built-in `al` (whole buffer) and `il` (line) text objects,
+			-- which are not mappings. Those still work after 'timeoutlen'. See `:h v_al`
 		end,
 	},
 	{
@@ -92,18 +95,6 @@ return {
 		},
 	},
 	{
-		"numToStr/Comment.nvim",
-		keys = { "gc", "gb" },
-		opts = function()
-			return {
-				pre_hook = require("ts_context_commentstring.integrations.comment_nvim").create_pre_hook(),
-			}
-		end,
-		dependencies = {
-			"JoosepAlviste/nvim-ts-context-commentstring",
-		},
-	},
-	{
 		"ThePrimeagen/refactoring.nvim",
 		keys = {
 			{
@@ -168,27 +159,6 @@ return {
 			{ "<C-g>S", mode = "i" },
 		},
 		config = true,
-	},
-
-	{
-		"kevinhwang91/nvim-ufo",
-		dependencies = { "kevinhwang91/promise-async" },
-		init = function()
-			vim.o.foldlevel = 99
-			vim.o.foldlevelstart = 99
-			vim.o.foldenable = true
-		end,
-		event = { "BufReadPost", "BufNewFile" },
-		config = function()
-			local ufo = require("ufo")
-
-			vim.keymap.set("n", "zR", ufo.openAllFolds)
-			vim.keymap.set("n", "zr", ufo.openFoldsExceptKinds)
-			vim.keymap.set("n", "zM", ufo.closeAllFolds)
-			vim.keymap.set("n", "zm", ufo.closeFoldsWith)
-
-			ufo.setup()
-		end,
 	},
 
 	{

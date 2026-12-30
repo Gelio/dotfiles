@@ -121,16 +121,6 @@ else
 	vim.print("Warning: Failed to load blink.cmp capabilities for LSP")
 end
 
--- https://github.com/kevinhwang91/nvim-ufo#minimal-configuration
-M.capabilities = vim.tbl_deep_extend("force", M.capabilities or {}, {
-	textDocument = {
-		foldingRange = {
-			dynamicRegistration = false,
-			lineFoldingOnly = true,
-		},
-	},
-})
-
 -- Base config for LSP's setup method
 M.base_config = {
 	capabilities = M.capabilities,

@@ -87,17 +87,6 @@ return {
 		end,
 	},
 	{
-		"mfussenegger/nvim-treehopper",
-		keys = {
-			{
-				"<Leader>sn",
-				":<C-U>lua require('tsht').nodes()<CR>",
-				mode = { "x", "o" },
-				desc = "Select treesitter node",
-			},
-		},
-	},
-	{
 		"https://gitlab.com/HiPhish/rainbow-delimiters.nvim",
 		-- NOTE: this plugin uses submodules only for development.
 		-- Let's skip them to speed up the installation and update process.

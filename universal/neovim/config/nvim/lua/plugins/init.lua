@@ -6,11 +6,6 @@ return {
 	{ import = "plugins/lang" },
 	{ import = "plugins/lsp" },
 
-	{
-		"tweekmonster/startuptime.vim",
-		cmd = "StartupTime",
-	},
-
 	{ "kevinhwang91/nvim-bqf", ft = "qf" },
 	{ "stevearc/quicker.nvim", ft = "qf", opts = {
 		opts = {

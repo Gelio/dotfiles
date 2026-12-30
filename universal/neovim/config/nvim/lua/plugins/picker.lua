@@ -66,6 +66,18 @@ return {
 
 			{ "<Leader>fg", "<cmd>FzfLua live_grep<CR>", desc = "Live grep (FzfLua)" },
 			{ "<Leader>fg", "<cmd>FzfLua grep_visual<CR>", desc = "Grep selection (FzfLua)", mode = "x" },
+			{
+				"<Leader>ft",
+				function()
+					-- The keywords that nvim-treesitter's comment highlights know,
+					-- plus SAFETY from queries/comment/highlights.scm
+					require("fzf-lua").grep({
+						search = [[\b(TODO|WIP|NOTE|XXX|INFO|DOCS|PERF|TEST|HACK|WARNING|WARN|FIX|FIXME|BUG|ERROR|SAFETY)(\([^)]*\))?:]],
+						no_esc = true,
+					})
+				end,
+				desc = "TODO comments (FzfLua)",
+			},
 
 			{ "<Leader>fGs", "<cmd>FzfLua git_status<CR>", desc = "Git status (FzfLua)" },
 			{ "<Leader>fGf", "<cmd>FzfLua git_files<CR>", desc = "Git files (FzfLua)" },
