@@ -100,6 +100,60 @@ config.key_tables = {
 	},
 }
 
+-- Opens a web link without taking focus from WezTerm. Returns false for links it
+-- can't open that way.
+local function open_in_background(uri)
+	if not uri:find("^https?://") then
+		return false
+	end
+	if is_macos then
+		wezterm.background_child_process({ "open", "-g", uri })
+		return true
+	end
+	if is_windows then
+		-- Windows has no general way to do this: browsers bring themselves to the
+		-- front. Firefox has an option for it
+		local firefox = "C:\\Program Files\\Mozilla Firefox\\firefox.exe"
+		if #wezterm.glob(firefox) > 0 then
+			wezterm.background_child_process({ firefox, "--url-background", uri })
+			return true
+		end
+	end
+	return false
+end
+
+-- open-uri doesn't say which binding opened the link, so ctrl+shift+click leaves
+-- a note for it. The note is a time, because a click next to a link never gets
+-- to open-uri, and must not affect a later shift+click.
+wezterm.on("open-uri", function(_, _, uri)
+	local clicked_at = wezterm.GLOBAL.background_click_at or 0
+	wezterm.GLOBAL.background_click_at = 0
+	if os.time() - clicked_at <= 1 and open_in_background(uri) then
+		-- Skips the default action, which opens the link in the foreground
+		return false
+	end
+end)
+
+-- ctrl+shift+click opens a link and stays in WezTerm. When a program such as tmux
+-- has mouse reporting on, shift makes WezTerm handle the click itself, and is then
+-- left out when matching bindings, so that case needs one with only ctrl.
+config.mouse_bindings = {}
+for _, mods in ipairs({ "CTRL|SHIFT", "CTRL" }) do
+	table.insert(config.mouse_bindings, {
+		event = { Down = { streak = 1, button = "Left" } },
+		mods = mods,
+		action = act.Nop,
+	})
+	table.insert(config.mouse_bindings, {
+		event = { Up = { streak = 1, button = "Left" } },
+		mods = mods,
+		action = wezterm.action_callback(function(window, pane)
+			wezterm.GLOBAL.background_click_at = os.time()
+			window:perform_action(act.OpenLinkAtMouseCursor, pane)
+		end),
+	})
+end
+
 if is_macos then
 	-- disable_default_key_bindings also removes the usual macOS shortcuts.
 	-- No Cmd+H or Cmd+M, because Karabiner disables them system-wide
@@ -119,20 +173,18 @@ if is_macos then
 	-- once tmux turns on mouse reporting, because the mouse events then go to tmux.
 	-- mouse_reporting = true makes these apply while it is on. tmux never sees Cmd,
 	-- so this takes nothing from it. Down is a Nop so tmux doesn't get a lone press.
-	config.mouse_bindings = {
-		{
-			event = { Down = { streak = 1, button = "Left" } },
-			mods = "SUPER",
-			mouse_reporting = true,
-			action = act.Nop,
-		},
-		{
-			event = { Drag = { streak = 1, button = "Left" } },
-			mods = "SUPER",
-			mouse_reporting = true,
-			action = act.StartWindowDrag,
-		},
-	}
+	table.insert(config.mouse_bindings, {
+		event = { Down = { streak = 1, button = "Left" } },
+		mods = "SUPER",
+		mouse_reporting = true,
+		action = act.Nop,
+	})
+	table.insert(config.mouse_bindings, {
+		event = { Drag = { streak = 1, button = "Left" } },
+		mods = "SUPER",
+		mouse_reporting = true,
+		action = act.StartWindowDrag,
+	})
 end
 
 if is_windows then
