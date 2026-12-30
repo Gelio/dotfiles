@@ -15,13 +15,17 @@ return {
 	} },
 
 	{
+		-- Only runs the tests of my plugins (`*_spec.lua`)
 		"nvim-lua/plenary.nvim",
-		config = function()
+		lazy = true,
+		init = function()
 			vim.api.nvim_create_autocmd("BufEnter", {
 				pattern = { "*/tests/*_spec.lua", "*/test/*_spec.lua" },
 				group = vim.api.nvim_create_augroup("PlenaryTests", { clear = true }),
 				callback = function()
-					vim.keymap.set("n", "<Leader>te", "<Plug>PlenaryTestFile", { buffer = 0, remap = true })
+					vim.keymap.set("n", "<Leader>te", function()
+						require("plenary.test_harness").test_file(vim.api.nvim_buf_get_name(0))
+					end, { buffer = 0, desc = "Run plenary tests in this file" })
 				end,
 			})
 		end,
