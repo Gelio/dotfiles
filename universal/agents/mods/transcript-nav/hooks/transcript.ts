@@ -93,6 +93,42 @@ export const addRows = (rows: Row[], lines: string[], columns: number) => {
 export const rowId = (component: string, requestId: string) =>
   component === 'ToolResult' ? resultId(requestId) : requestId.replace(/^collapsed-/, '')
 
+/** The most lines that may pass for a row on screen that is never reported. */
+const MAX_UNREPORTED = 5
+
+/**
+ * The rows of `reported` that are on screen now, given in the order of their
+ * latest report.
+ *
+ * Claude Code says when a row leaves the screen, but not when a long scroll
+ * removes it altogether. So this takes the rows around the latest one, up to a gap.
+ */
+export const inView = (
+  rows: readonly Row[],
+  heights: ReadonlyMap<string, number>,
+  reported: ReadonlyMap<string, OnScreen>,
+): ReadonlyMap<string, OnScreen> => {
+  // A new row can be on screen before the transcript file has it
+  const known = new Set(rows.flatMap(row => row.ids))
+  const latest = [...reported.keys()].findLast(id => known.has(id))
+  const start = rows.findIndex(({ ids }) => latest !== undefined && ids.includes(latest))
+  const ids = new Set<string>()
+
+  const collect = (row: Row | undefined, gap: number) => {
+    const found = row?.ids.filter(id => reported.has(id)) ?? []
+    for (const id of found) ids.add(id)
+    if (found.length > 0 || !row) return 0
+    const drawn = row.ids.filter(id => heights.has(id))
+    const lines = drawn.reduce((sum, id) => sum + (heights.get(id) ?? 0), 0)
+    return gap + (drawn.length > 0 ? lines : row.estimate)
+  }
+  if (start !== -1) {
+    for (let i = start, gap = 0; i >= 0 && gap <= MAX_UNREPORTED; i--) gap = collect(rows[i], gap)
+    for (let i = start, gap = 0; i < rows.length && gap <= MAX_UNREPORTED; i++) gap = collect(rows[i], gap)
+  }
+  return new Map([...reported].filter(([id]) => ids.has(id)))
+}
+
 export type Position = {
   /** The last line on screen, counted from the transcript's top. */
   line: number
