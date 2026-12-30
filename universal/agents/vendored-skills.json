@@ -50,6 +50,11 @@
     "path": "skills/engineering/prototype",
     "commit": "fe3b143d813e0d9f0b22531e4e4c5f239745d643"
   },
+  "reframe": {
+    "repo": "cursor/plugins",
+    "path": "pstack/skills/reframe",
+    "commit": "af458a9b16b38f5777f6961c27cd628910380dfa"
+  },
   "research": {
     "repo": "mattpocock/skills",
     "path": "skills/engineering/research",
