@@ -1,0 +1,7 @@
+{
+  "name": "transcript-nav",
+  "version": "0.1.0",
+  "description": "ctrl+x k and ctrl+x j jump between your own prompts, and the status line shows the position while scrolled back",
+  "dependencies": ["mappings"],
+  "types": "./types/index.d.ts"
+}
