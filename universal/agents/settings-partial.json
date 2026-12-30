@@ -93,6 +93,17 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -x ~/.local/bin/claude-keep-awake ] || ~/.local/bin/claude-keep-awake hook"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "matcher": "",

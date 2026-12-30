@@ -31,6 +31,8 @@ HOUR = 3600
 TURN_LEASE = 12 * HOUR
 # Background commands can be dev servers that never finish
 BACKGROUND_LEASE = 2 * HOUR
+# Only for a session that works without a lease, see record()
+TOOL_LEASE = 2 * HOUR
 # Claude Code can continue by itself once the 5-hour usage window resets
 RATE_LIMIT_LEASE = 5.5 * HOUR
 
@@ -62,6 +64,8 @@ def lease_seconds(event: dict) -> float:
     match event.get("hook_event_name"):
         case "UserPromptSubmit":
             return TURN_LEASE
+        case "PostToolUse":
+            return TOOL_LEASE
         case "Stop" if event.get("background_tasks") or event.get("session_crons"):
             return BACKGROUND_LEASE
         case "StopFailure" if event.get("error") == "rate_limit":
@@ -102,15 +106,22 @@ def claude_pid() -> int | None:
 
 
 def record(event: dict, directory: Path, now: float, pid: int | None) -> bool:
-    """Updates the session's lease. Returns whether it has one now."""
+    """Updates the session's lease. Returns whether it has one now.
+
+    A turn can lose its lease, such as when a queued prompt starts it in the same
+    moment as the turn before it fails. The next tool call then makes a new one,
+    and leaves a valid one alone."""
     lease = directory / f"{Path(event['session_id']).name}.lease"
     seconds = lease_seconds(event)
     if not seconds:
         lease.unlink(missing_ok=True)
         return False
+    if event["hook_event_name"] == "PostToolUse" and is_valid(read_lease(lease), now):
+        return True
     directory.mkdir(parents=True, exist_ok=True)
     start = process_start(pid) if pid else None
-    temporary = lease.with_suffix(".tmp")
+    # Tools can run in parallel, and so do their hooks
+    temporary = lease.with_suffix(f".{os.getpid()}.tmp")
     temporary.write_text(
         json.dumps(
             {
@@ -126,18 +137,28 @@ def record(event: dict, directory: Path, now: float, pid: int | None) -> bool:
     return True
 
 
+def read_lease(lease: Path) -> dict | None:
+    try:
+        return json.loads(lease.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def is_valid(data: dict | None, now: float) -> bool:
+    if data is None or now >= data["expires"]:
+        return False
+    return data["pid"] is None or process_start(data["pid"]) == data["start"]
+
+
 def read_leases(directory: Path, now: float) -> tuple[dict[str, dict], list[Path]]:
     """The valid leases by session, and the files of those that ended."""
     valid = {}
     ended = []
     for lease in directory.glob("*.lease"):
-        try:
-            data = json.loads(lease.read_text())
-        except (OSError, ValueError):
+        data = read_lease(lease)
+        if data is None:
             continue
-        pid = data["pid"]
-        alive = pid is None or process_start(pid) == data["start"]
-        if alive and now < data["expires"]:
+        if is_valid(data, now):
             valid[lease.stem] = data
         else:
             ended.append(lease)
@@ -194,12 +215,9 @@ def windows_output(*command: str) -> str | None:
     return result.stdout if result.returncode == 0 else None
 
 
-def updates_paused_until(now: float) -> float | None:
-    """Also covers a pause set in Windows Settings."""
-    text = windows_output(
-        "reg.exe", "query", UPDATE_SETTINGS, "/v", "PauseUpdatesExpiryTime"
-    )
-    return parse_pause(text or "", now)
+def read_update_settings() -> str | None:
+    """The whole key, because asking for a pause that isn't there fails too."""
+    return windows_output("reg.exe", "query", UPDATE_SETTINGS)
 
 
 def read_status(directory: Path, now: float) -> dict:
@@ -215,11 +233,14 @@ def read_status(directory: Path, now: float) -> dict:
         for session, data in valid.items()
     ]
     leases.sort(key=lambda lease: -lease["expires"])
+    updates = read_update_settings()
     return {
         "awake": is_watching(directory),
         "off": (directory / "off").exists(),
         "leases": leases,
-        "updates_paused_until": updates_paused_until(now),
+        # Also covers a pause set in Windows Settings
+        "updates_paused_until": parse_pause(updates or "", now),
+        "updates_known": updates is not None,
     }
 
 
@@ -244,6 +265,8 @@ def describe(status: dict, task_registered: bool) -> str:
     lines = [f"Windows:  {awake}"]
     if status["updates_paused_until"]:
         lines.append(f"Updates:  paused until {clock(status['updates_paused_until'])}")
+    elif not status["updates_known"]:
+        lines.append("Updates:  unknown, reading Windows' settings failed")
     elif task_registered:
         lines.append("Updates:  not paused")
     else:
@@ -317,9 +340,12 @@ def watch() -> None:
 
 def hook() -> None:
     event = json.load(sys.stdin)
-    if not record(event, state_dir(), time.time(), claude_pid()):
+    directory = state_dir()
+    if not record(event, directory, time.time(), claude_pid()):
         return
-    with open(state_dir() / "watch.log", "w") as log:
+    if (directory / "off").exists() or is_watching(directory):
+        return
+    with open(directory / "watch.log", "w") as log:
         subprocess.Popen(
             [sys.executable, __file__, "watch"],
             stdin=subprocess.DEVNULL,
