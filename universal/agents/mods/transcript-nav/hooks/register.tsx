@@ -58,8 +58,9 @@ const readRows = async ($: EngineInterface) => {
 const updateStatus = async ($: EngineInterface) => {
   if (isUpdateQueued) return
   isUpdateQueued = true
-  // One scroll reports several rows
-  await $.clock.sleep(50)
+  // One scroll reports several rows. A failed wait must not leave the flag set,
+  // which would stop every later update.
+  await $.clock.sleep(50).catch(() => {})
   isUpdateQueued = false
   if (isScrolledBack) await readRows($)
   const position = isScrolledBack ? positionOf(rows, heights, inView(rows, heights, reported)) : undefined
@@ -97,15 +98,6 @@ export const register: Register = on => {
   on('ui.render', ($, e, next) => {
     if (e.surface !== 'terminal') return next(e)
 
-    if (e.component === 'AbovePrompt') {
-      const { view } = e.props
-      const was = isScrolledBack
-      // An agent's transcript is in another file
-      isScrolledBack = view.isScrolledBack === true && view.agentId === undefined
-      if (was !== isScrolledBack) void updateStatus($)
-      return next(e)
-    }
-
     const onScreen = 'onScreen' in e.props ? e.props.onScreen : undefined
     if (onScreen === undefined) return next(e)
 
@@ -129,7 +121,15 @@ export const register: Register = on => {
   // line, would push the transcript up whenever scrolling starts.
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     const position = await read($, status)
-    if (e.surface !== 'terminal' || position === null) return next(e)
+    if (e.surface !== 'terminal') return next(e)
+    const { view } = e.props
+    const was = isScrolledBack
+    // An agent's transcript is in another file
+    isScrolledBack = view.isScrolledBack === true && view.agentId === undefined
+    if (was !== isScrolledBack) void updateStatus($)
+    // `position` alone can be out of date: it outlives this module, which Claude
+    // Code may replace at any time, and then nothing clears it
+    if (!isScrolledBack || position === null) return next(e)
     const { Box, Text } = $.ui.resolve(e)
     return (
       <Box width={0}>
