@@ -79,6 +79,17 @@ if vim.fn.has("mac") then
 	vim.keymap.set("c", "<M-Right>", "<S-Right>", { desc = "Move right by word" })
 end
 
+-- Selects the [count]th enclosing treesitter node, like `v_an` in visual mode
+vim.keymap.set({ "x", "o" }, "<Leader>sn", function()
+	vim.treesitter.select("parent", vim.v.count1)
+end, { desc = "Select enclosing treesitter node" })
+
+-- Treesitter folds, all open at first
+vim.o.foldmethod = "expr"
+vim.o.foldexpr = "v:lua.vim.treesitter.foldexpr()"
+vim.o.foldtext = ""
+vim.o.foldlevelstart = 99
+
 vim.keymap.set("n", "yc", "yygccp", { desc = "Duplicate line and comment out the first one", remap = true })
 
 -- Use ripgrep instead of regular grep (even though it's the default in Neovim

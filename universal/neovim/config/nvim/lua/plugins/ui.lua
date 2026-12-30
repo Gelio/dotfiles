@@ -1,21 +1,5 @@
 return {
 	{
-		"folke/todo-comments.nvim",
-		cmd = {
-			"TodoTrouble",
-			"TodoQuickFix",
-			"TodoLocList",
-			"TodoFzfLua",
-		},
-		event = { "BufReadPost", "BufNewFile" },
-		opts = {
-			keywords = {
-				SAFETY = { color = "hint", icon = "" },
-			},
-		},
-	},
-
-	{
 		"folke/trouble.nvim",
 		cmd = { "Trouble" },
 		keys = {
