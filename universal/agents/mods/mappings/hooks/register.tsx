@@ -47,16 +47,35 @@ export const register: Register = on => {
 
     const bound = boundCommands(await readKeybindings($), await $.command.list())
     listed = [...registered.values(), ...bound]
-    await $.ui.open({ id: PANE, title: 'Mappings', focus: true, closeOnEscape: true })
+    await $.ui.open({ id: PANE, title: 'Mappings', focus: true })
+    return {}
+  })
+
+  // Not `closeOnEscape`: it closes the pane on ctrl+x h too
+  on('ui.key', { component: 'Pane', requestId: PANE, key: 'escape' }, async $ => {
+    await $.ui.close({ id: PANE })
     return {}
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, ($, e) => {
     const { Box, Text } = $.ui.resolve(e)
+    const { isFocused } = e.props
     const width = Math.max(...listed.map(({ keys }) => keys.length))
 
     return (
       <Box flexDirection="column">
+        {isFocused ? (
+          <Box marginBottom={1} justifyContent="space-between" backgroundColor="suggestion">
+            <Text bold color="inverseText">
+              {' Mappings'}
+            </Text>
+            <Text color="inverseText">{'Esc closes '}</Text>
+          </Box>
+        ) : (
+          <Box marginBottom={1}>
+            <Text dimColor>{' Mappings'}</Text>
+          </Box>
+        )}
         {groupByMod(listed).map(({ mod, entries }) => (
           <Box key={mod} flexDirection="column" marginBottom={1}>
             <Text bold>{mod}</Text>
@@ -70,7 +89,6 @@ export const register: Register = on => {
             ))}
           </Box>
         ))}
-        <Text dimColor>Esc closes</Text>
       </Box>
     )
   })

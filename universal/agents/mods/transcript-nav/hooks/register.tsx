@@ -2,10 +2,13 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import type { OnScreen, Row } from './transcript'
-import { addRows, formatPosition, positionOf, promptsFrom, rowId } from './transcript'
+import { addRows, formatPosition, inView, positionOf, promptsFrom, rowId } from './transcript'
 
 /** The most that one `$.fs.read` returns. */
 const MAX_READ = 4 * 1024 * 1024
+
+/** The border shows through plain spaces. */
+const NBSP = '\u00a0'
 
 const PREVIOUS = 'ctrl+x k'
 const NEXT = 'ctrl+x j'
@@ -20,7 +23,8 @@ let file = { path: '', offset: 0, rest: '' }
 let rows: Row[] = []
 let columns = 80
 let heights = new Map<string, number>()
-let visible = new Map<string, OnScreen>()
+/** The rows last reported as on screen, the latest report last. See `inView`. */
+const reported = new Map<string, OnScreen>()
 let isScrolledBack = false
 let isUpdateQueued = false
 let lastTarget: string | undefined
@@ -58,14 +62,14 @@ const updateStatus = async ($: EngineInterface) => {
   await $.clock.sleep(50)
   isUpdateQueued = false
   if (isScrolledBack) await readRows($)
-  const position = isScrolledBack ? positionOf(rows, heights, visible) : undefined
+  const position = isScrolledBack ? positionOf(rows, heights, inView(rows, heights, reported)) : undefined
   await update($, status, () => (position ? formatPosition(position) : null))
 }
 
 const jump = async ($: EngineInterface, direction: 'previous' | 'next') => {
   await readRows($)
   const from =
-    isJumping && lastTarget ? new Map([[lastTarget, { first: 0, last: 0, of: 1 }]]) : visible
+    isJumping && lastTarget ? new Map([[lastTarget, { first: 0, last: 0, of: 1 }]]) : inView(rows, heights, reported)
   for (const requestId of promptsFrom(rows, from, direction, lastTarget)) {
     // Refused for a prompt that is no longer shown, such as a rewound one
     const { deny } = await $.ui.scroll({ to: { requestId }, block: 'start' })
@@ -111,10 +115,9 @@ export const register: Register = on => {
       heights = new Map()
     }
     const id = rowId(e.component, e.requestId)
-    if (onScreen === null) {
-      visible.delete(id)
-    } else {
-      visible.set(id, onScreen)
+    reported.delete(id)
+    if (onScreen !== null) {
+      reported.set(id, onScreen)
       heights.set(id, onScreen.of)
     }
     isJumping = false
@@ -122,12 +125,19 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('ui.render', { component: 'StatusLine' }, async ($, e, next) => {
+  // Floats over the prompt's top border. A row of its own, or one in the status
+  // line, would push the transcript up whenever scrolling starts.
+  on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     const position = await read($, status)
-    if (position === null) return next(e)
-    // First, because a long line is cut at its end
-    const text = [position, e.props.text].filter(Boolean).join(' \u001b[2m│\u001b[0m ')
-    return next({ ...e, props: { ...e.props, text } })
+    if (e.surface !== 'terminal' || position === null) return next(e)
+    const { Box, Text } = $.ui.resolve(e)
+    return (
+      <Box width={0}>
+        <Box position="absolute" anchor="above" bottom={-2} right={2}>
+          <Text dimColor>{` ${position} `.replaceAll(' ', NBSP)}</Text>
+        </Box>
+      </Box>
+    )
   })
 
   // Not commands bound in keybindings.json: running a command scrolls to the

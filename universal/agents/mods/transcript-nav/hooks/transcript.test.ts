@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { OnScreen, Row } from './transcript'
-import { addRows, formatPosition, positionOf, promptsFrom } from './transcript'
+import { addRows, formatPosition, inView, positionOf, promptsFrom } from './transcript'
 
 const human = { kind: 'human' }
 const entries = [
@@ -54,6 +54,18 @@ test('goes to the start of a long prompt from its middle', () => {
 test('moves on from a prompt that is never reported as on screen', () => {
   expect(promptsFrom(load(), at('d1'), 'previous', 'p3')).toEqual(['p2', 'p1'])
   expect(promptsFrom(load(), at('n1'), 'previous', 'p1')).toEqual(['p2', 'p1'])
+})
+
+test('ignores rows left over from before a long scroll', () => {
+  const heights = new Map([['toolu_1', 2], ['a3', 40], ['p2', 2], ['n1', 2], ['p3', 2], ['d1', 2]])
+  const ids = (...reported: string[]) => [...inView(load(), heights, at(...reported)).keys()]
+  // The last one reported is on screen for sure
+  expect(ids('p1', 'toolu_1', 'd1', 'n1')).toEqual(['d1', 'n1'])
+  expect(ids('d1', 'n1', 'p1', 'toolu_1')).toEqual(['p1', 'toolu_1'])
+  expect(ids('p1', 'd1', 'n1', 'not in the file yet')).toEqual(['d1', 'n1'])
+  // p3 is on screen, but never reported
+  expect(ids('p2', 'n1', 'd1')).toEqual(['p2', 'n1', 'd1'])
+  expect(ids()).toEqual([])
 })
 
 test('measures the position with real heights once rows are drawn', () => {

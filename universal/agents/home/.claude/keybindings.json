@@ -6,7 +6,15 @@
       "context": "Chat",
       "bindings": {
         "ctrl+x q": "command:quote",
-        "ctrl+x ?": "command:mappings"
+        "ctrl+x ?": "command:mappings",
+        "ctrl+x l": "abovePrompt:focus"
+      }
+    },
+    {
+      "context": "Pane",
+      "bindings": {
+        "ctrl+x ?": "command:mappings",
+        "ctrl+x h": "abovePrompt:leave"
       }
     }
   ]
