@@ -17,13 +17,14 @@ update_skills = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(update_skills)
 
 
-def tarball(text):
+def tarball(text, licenses=("LICENSE",)):
+    files = {path: path for path in licenses} | {"skills/x/SKILL.md": text}
     data = io.BytesIO()
     with tarfile.open(fileobj=data, mode="w:gz") as archive:
-        for path in ("repo-sha/LICENSE", "repo-sha/skills/x/SKILL.md"):
-            member = tarfile.TarInfo(path)
-            member.size = len(text)
-            archive.addfile(member, io.BytesIO(text.encode()))
+        for path, content in files.items():
+            member = tarfile.TarInfo(f"repo-sha/{path}")
+            member.size = len(content)
+            archive.addfile(member, io.BytesIO(content.encode()))
     data.seek(0)
     return tarfile.open(fileobj=data, mode="r:gz")
 
@@ -68,6 +69,13 @@ class UpdateSkillsTest(unittest.TestCase):
         self.run_script("--latest")
         self.assertEqual(self.skill.read_text(), "two\n")
         self.assertEqual(self.commit, "new")
+
+    def test_copies_the_closest_license_above_the_skill(self):
+        licenses = ["skills/LICENSE", "LICENSE", "other/LICENSE"]
+        archive = tarball("two\n", licenses)
+        with mock.patch.object(update_skills, "fetch_tarball", lambda *_: archive):
+            self.run_script("--latest")
+        self.assertEqual((self.skill.parent / "LICENSE").read_text(), "skills/LICENSE")
 
     def test_latest_keeps_a_fork_and_moves_its_pin(self):
         output = self.run_script("--latest", fork=True)

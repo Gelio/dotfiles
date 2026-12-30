@@ -10,7 +10,8 @@ An entry with "fork": true is edited here, so its folder is never overwritten.
 Its commit is the upstream version last reviewed: --latest prints what upstream
 changed since then and moves the pin.
 
-A skill folder without its own license gets the repo's LICENSE file.
+A skill folder without its own license gets the LICENSE of the closest folder
+above it, up to the repo's root.
 
 mise's experimental [skills] could replace this script; it was tried in
 December 2026 (mise 2026.12.12) and dropped. See "Why not mise [skills]" in
@@ -59,12 +60,20 @@ LICENSE_NAMES = {"LICENSE", "LICENSE.md", "LICENSE.txt"}
 def extract_folder(archive: tarfile.TarFile, folder: PurePosixPath, dest: Path):
     """Extract one folder of a GitHub tarball (prefixed <repo>-<sha>/) to dest."""
     found = False
-    root_license = None
+    outer_license = None
+    outer_depth = 0
     for member in archive.getmembers():
         parts = PurePosixPath(member.name).parts
         relative = PurePosixPath(*parts[1:]) if len(parts) > 1 else None
-        if len(parts) == 2 and parts[1] in LICENSE_NAMES and member.isfile():
-            root_license = member
+        if (
+            relative is not None
+            and relative.name in LICENSE_NAMES
+            and folder.is_relative_to(relative.parent)
+            and len(parts) > outer_depth
+            and member.isfile()
+        ):
+            outer_license = member
+            outer_depth = len(parts)
         if relative is None or not relative.is_relative_to(folder):
             continue
         if not (member.isfile() or member.isdir()):
@@ -80,9 +89,9 @@ def extract_folder(archive: tarfile.TarFile, folder: PurePosixPath, dest: Path):
     if not found:
         sys.exit(f"{folder} not found in the archive")
     has_license = any((dest / name).exists() for name in LICENSE_NAMES)
-    if root_license and not has_license:
-        license_path = dest / PurePosixPath(root_license.name).name
-        _ = license_path.write_bytes(read_member(archive, root_license))
+    if outer_license and not has_license:
+        license_path = dest / PurePosixPath(outer_license.name).name
+        _ = license_path.write_bytes(read_member(archive, outer_license))
 
 
 def read_member(archive: tarfile.TarFile, member: tarfile.TarInfo) -> bytes:
