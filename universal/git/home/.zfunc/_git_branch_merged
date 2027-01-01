@@ -1,0 +1,21 @@
+#autoload
+# Completes `git branch-merged` for the _git that comes with git, which Homebrew
+# installs. It runs bash functions, and looks for one with this name. zsh's own
+# _git uses _git-branch-merged instead.
+
+# That _git sets cur and prev, and has the __git* helpers.
+case "$prev" in
+-u | --upstream)
+  __git_complete_refs
+  return
+  ;;
+esac
+
+case "$cur" in
+-*)
+  __gitcomp "--upstream --delete --help"
+  ;;
+*)
+  __gitcomp_direct "$(__git_heads "" "$cur" " ")"
+  ;;
+esac
