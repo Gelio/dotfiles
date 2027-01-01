@@ -12,7 +12,8 @@ const border = (isScrolledBack: boolean) =>
 test('hides a position left over from before Claude Code replaced the module', async ($, on) => {
   on('state.get', () => ({ value: { value: '~333/482 69%, 149 lines below', version: 1 } }))
   on('state.set', () => ({ value: { isSet: true, version: 2 } }))
-  on('clock.sleep', () => ({ value: undefined }))
+  // The second one is the wait for new rows, which would go on
+  on('clock.sleep', (_, e) => (e.ms < 1000 ? { value: undefined } : new Promise<never>(() => {})))
   on('session.info', () => ({ value: { transcriptPath: '' } }))
 
   const scrolled = await $.ui.mount(border(true))
@@ -27,7 +28,8 @@ test('hides a position left over from before Claude Code replaced the module', a
 test('keeps updating after a wait fails', async ($, on) => {
   let sleeps = 0
   on('session.info', () => ({ value: { transcriptPath: '' } }))
-  on('clock.sleep', () => {
+  on('clock.sleep', (_, e) => {
+    if (e.ms >= 1000) return new Promise<never>(() => {})
     sleeps++
     if (sleeps === 1) throw new Error('the wait failed')
     return { value: undefined }
