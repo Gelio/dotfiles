@@ -3,6 +3,7 @@
 // (universal/agents), which prints a line of JSON whenever something changes.
 import React, { useState, useEffect } from 'https://esm.sh/react@18.3.1';
 import * as zebar from 'https://esm.sh/zebar@3.3.1';
+import { runFocusCommand } from './commands.js';
 import { IS_MACOS, Info, Tooltip } from './tooltip.js';
 
 const h = React.createElement;
@@ -13,8 +14,13 @@ const LABELS = {
   'needs-you': 'Needs you',
   done: 'Done',
   working: 'Working',
+  background: 'In background',
   idle: 'Idle',
+  unattended: 'Unattended',
 };
+
+// More would push the sides of the bar away
+const MAX_WAITING = 4;
 
 const WINDOWS = {
   five_hour: { short: '5h', label: '5 hours' },
@@ -39,7 +45,8 @@ async function isWslRunning() {
     .some(name => name.trim() && !name.startsWith('docker-desktop'));
 }
 
-function useClaude() {
+/** What `claude-sessions watch` last said, or null while it can't run. */
+export function useClaude() {
   const [data, setData] = useState(null);
 
   useEffect(() => {
@@ -107,9 +114,9 @@ async function focusApp(wm, processName) {
   if (!target) return;
   // Focusing a window doesn't show its workspace
   if (!target.workspace.isDisplayed) {
-    await wm.runCommand(`focus --workspace ${target.workspace.name}`);
+    await runFocusCommand(wm, `focus --workspace ${target.workspace.name}`);
   }
-  await wm.runCommand(`focus --container-id ${target.window.id}`);
+  await runFocusCommand(wm, `focus --container-id ${target.window.id}`);
 }
 
 async function showInTmux(wm, ...args) {
@@ -139,10 +146,20 @@ async function showInDesktopApp(wm, id) {
   }
 }
 
+function openSession(wm, session) {
+  if (session.pane) showInTmux(wm, 'go', session.pane);
+  else showInDesktopApp(wm, session.desktop);
+}
+
+const canOpenSession = session => Boolean(session.pane || session.desktop);
+
+const placeOf = session => session.location ?? (session.desktop ? 'desktop app' : 'not in tmux');
+
+const projectOf = ({ project, worktree }) => (worktree ? `${project}/${worktree}` : project);
+
 function SessionRow({ session, onOpen }) {
-  const place = session.location ?? (session.desktop ? 'desktop app' : 'not in tmux');
-  const canOpen = Boolean(session.pane || session.desktop);
-  const details = [session.project, place, session.reason].filter(Boolean);
+  const canOpen = canOpenSession(session);
+  const details = [projectOf(session), placeOf(session), session.reason].filter(Boolean);
   return h(
     'li',
     null,
@@ -212,8 +229,7 @@ function Sessions({ wm, sessions, counts, keep_awake: keepAwake }) {
       sessions,
       onOpen: session => {
         close();
-        if (session.pane) showInTmux(wm, 'go', session.pane);
-        else showInDesktopApp(wm, session.desktop);
+        openSession(wm, session);
       },
     }),
     keepAwake &&
@@ -241,6 +257,78 @@ function Sessions({ wm, sessions, counts, keep_awake: keepAwake }) {
       keepAwake?.awake && h('i', { className: 'nf nf-md-coffee awake' }),
     ),
   );
+}
+
+function WaitingSession({ wm, session }) {
+  const canOpen = canOpenSession(session);
+  return h(
+    Tooltip,
+    {
+      content: h(Info, {
+        title: session.title,
+        rows: [
+          ['Status', LABELS[session.status]],
+          ['Waits for', session.reason],
+          ['Project', projectOf(session)],
+          ['Where', placeOf(session)],
+        ],
+        hints: canOpen ? [['Click', 'go to the session']] : [],
+      }),
+    },
+    h(
+      canOpen ? 'button' : 'div',
+      {
+        className: `chip waiting ${session.status}${canOpen ? ' clickable' : ''}`,
+        onClick: canOpen ? () => openSession(wm, session) : undefined,
+      },
+      h('span', { className: 'dot' }),
+      h('span', { className: 'title' }, session.title),
+      h('span', { className: 'age' }, age(session.since)),
+    ),
+  );
+}
+
+/** A chip for each session that needs you or is done, in the order of the list. */
+export function WaitingSessions({ wm, data }) {
+  const waiting = (data?.sessions ?? []).filter(s => ['needs-you', 'done'].includes(s.status));
+  const rest = waiting.slice(MAX_WAITING);
+  return h(
+    React.Fragment,
+    null,
+    waiting
+      .slice(0, MAX_WAITING)
+      .map(session => h(WaitingSession, { key: session.id, wm, session })),
+    rest.length > 0 &&
+      h(
+        Tooltip,
+        {
+          wide: true,
+          content: close =>
+            h(SessionList, {
+              sessions: rest,
+              onOpen: session => {
+                close();
+                openSession(wm, session);
+              },
+            }),
+        },
+        h('div', { className: 'chip waiting more' }, `+${rest.length}`),
+      ),
+  );
+}
+
+/** The same data without anything that names what you work on. */
+export function withoutNames(data) {
+  if (!data) return data;
+  const sessions = data.sessions.map((session, index) => ({
+    ...session,
+    title: `Session ${index + 1}`,
+    project: '',
+    worktree: '',
+    reason: '',
+    location: session.location && 'tmux',
+  }));
+  return { ...data, sessions };
 }
 
 // The same limits as in the status line
@@ -308,8 +396,7 @@ function Usage({ usage }) {
  * The sessions are hidden while there are none and Windows may sleep, and the usage without a Claude
  * plan. Both are hidden while WSL is off.
  */
-export function Claude({ wm }) {
-  const data = useClaude();
+export function Claude({ wm, data }) {
   if (!data) return null;
   return h(
     React.Fragment,

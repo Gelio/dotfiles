@@ -1,5 +1,6 @@
 // The workspaces and the focused window, for bar.html and bar-macos.html.
 import React from 'https://esm.sh/react@18.3.1';
+import { runFocusCommand } from './commands.js';
 import { Info, Tooltip } from './tooltip.js';
 
 const h = React.createElement;
@@ -18,12 +19,12 @@ function focusNeighbour(wm, step) {
   const workspaces = wm.currentWorkspaces;
   const index = workspaces.findIndex(ws => ws.isDisplayed);
   const target = workspaces[(index + step + workspaces.length) % workspaces.length];
-  if (target) wm.runCommand(`focus --workspace ${target.name}`);
+  if (target) runFocusCommand(wm, `focus --workspace ${target.name}`);
 }
 
 // The focus stays on the workspace that the window leaves
 function moveWindow(wm, window, workspaceName) {
-  if (window) wm.runCommand(`move --workspace ${workspaceName}`, window.id);
+  if (window) runFocusCommand(wm, `move --workspace ${workspaceName}`, window.id);
 }
 
 export function Workspaces({ wm }) {
@@ -51,7 +52,7 @@ export function Workspaces({ wm }) {
           {
             key: ws.name,
             className: cls('workspace', ws.hasFocus && 'focused', ws.isDisplayed && 'displayed'),
-            onClick: () => wm.runCommand(`focus --workspace ${ws.name}`),
+            onClick: () => runFocusCommand(wm, `focus --workspace ${ws.name}`),
             onContextMenu: () => moveWindow(wm, focusedWindowOf(wm), ws.name),
           },
           ws.displayName ?? ws.name,
@@ -86,7 +87,7 @@ function MoveTo({ wm, window, onMove }) {
 }
 
 /** Hidden while an empty workspace has the focus. */
-export function FocusedWindow({ wm }) {
+export function FocusedWindow({ wm, isPrivate }) {
   const window = focusedWindowOf(wm);
   if (!window) return null;
   return h(
@@ -97,7 +98,7 @@ export function FocusedWindow({ wm }) {
       Tooltip,
       {
         content: close => [
-          h(Info, { key: 'title', title: window.title || window.processName }),
+          h(Info, { key: 'title', title: (!isPrivate && window.title) || window.processName }),
           h(MoveTo, { key: 'move', wm, window, onMove: close }),
           h(Info, { key: 'hints', hints: [['Click', 'toggle floating']] }),
         ],

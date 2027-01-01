@@ -17,15 +17,16 @@
 
     <!--
       macOS version of bar.html. The macOS menu bar already shows the clock,
-      battery, network and the rest, so this shows only GlazeWM's state and
-      the Claude Code sessions. The tiling and binding mode markup is copied
+      battery, network and the rest, so this shows only GlazeWM's state, the
+      Claude Code sessions and what the optional, git-ignored local.js next to
+      this file adds (see README.md). The tiling and binding mode markup is copied
       from bar.html; keep the two in step.
     -->
     <script type="text/babel" data-type="module">
       import React, { useState, useEffect } from 'https://esm.sh/react@18.3.1';
       import { createRoot } from 'https://esm.sh/react-dom@18.3.1/client';
       import * as zebar from 'https://esm.sh/zebar@3.3.1';
-      import { Claude } from './claude.js';
+      import { Claude, useClaude, WaitingSessions, withoutNames } from './claude.js';
       import { Info, Tooltip } from './tooltip.js';
       import { FocusedWindow, Workspaces } from './workspaces.js';
 
@@ -35,11 +36,36 @@
         glazewm: { type: 'glazewm' },
       });
 
-      createRoot(document.getElementById('root')).render(<App />);
+      // Before the first render, so names that are private never show
+      import('./local.js')
+        .catch(err => {
+          console.info('No widgets of this machine:', err.message);
+          return {};
+        })
+        .then(local => {
+          createRoot(document.getElementById('root')).render(<App local={local} />);
+        });
 
       const cls = (...xs) => xs.filter(Boolean).join(' ');
 
-      function App() {
+      // A widget that fails shouldn't take the rest of the bar with it
+      class Local extends React.Component {
+        state = { hasFailed: false };
+
+        static getDerivedStateFromError() {
+          return { hasFailed: true };
+        }
+
+        render() {
+          const { widget: Widget, ...props } = this.props;
+          return Widget && !this.state.hasFailed ? <Widget {...props} /> : null;
+        }
+      }
+
+      const neverPrivate = () => false;
+
+      function App({ local }) {
+        const claude = useClaude();
         const [o, setOutput] = useState(providers.outputMap);
 
         useEffect(() => {
@@ -47,17 +73,29 @@
         }, []);
 
         const wm = o.glazewm;
+        // Always the same function, so this keeps the order of hooks
+        const isPrivate = (local.useIsPrivate ?? neverPrivate)({ wm, claude });
         if (!wm) return null;
 
+        const data = isPrivate ? withoutNames(claude) : claude;
+        const localProps = { wm, claude, isPrivate };
+
         return (
-          <div className="app">
+          <div className="app macos">
             <div className="left island">
               <Workspaces wm={wm} />
-              <FocusedWindow wm={wm} />
+              <FocusedWindow wm={wm} isPrivate={isPrivate} />
+            </div>
+
+            <div className="center island">
+              <Local widget={local.CenterStart} {...localProps} />
+              <WaitingSessions wm={wm} data={data} />
+              <Local widget={local.CenterEnd} {...localProps} />
             </div>
 
             <div className="right island">
-              <Claude wm={wm} />
+              <Local widget={local.Right} {...localProps} />
+              <Claude wm={wm} data={data} />
 
               {wm.bindingModes.map(mode => (
                 <Tooltip

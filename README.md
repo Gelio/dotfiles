@@ -54,17 +54,18 @@ Changes for one machine go in files outside the repo, so they stay out of
 `~/.config/dotfiles/local/` (or `$XDG_CONFIG_HOME/dotfiles/local/`), at the
 target's path below `~`:
 
-| Config        | Local file                                                                                                                              |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| WezTerm       | `~/.config/dotfiles/local/.config/wezterm/wezterm.lua`, returning `function(config, wezterm)` that changes `config`                     |
-| Neovim        | `~/.config/dotfiles/local/.config/nvim/`: `init.lua` runs last, `plugin/` and `after/` load, `lua/plugins-local/` holds lazy.nvim specs |
-| Starship      | `~/.config/dotfiles/local/.config/starship.toml`, merged with the shared file into `~/.cache/dotfiles/` before each prompt              |
-| atuin         | `~/.config/dotfiles/local/.config/atuin/config.toml`, merged the same way                                                               |
-| Claude, Codex | Overlays under `~/.config/dotfiles/local/`, see [Coding agents](universal/agents/README.md)                                             |
-| tmux          | `~/.tmux.local.conf`                                                                                                                    |
-| SSH (macOS)   | `~/.ssh/config`, which includes the shared drop-in                                                                                      |
-| git           | `~/.gitconfig`, which includes the shared config                                                                                        |
-| zsh           | `~/.zshrc` and `~/.zshrc.d/`                                                                                                            |
+| Config        | Local file                                                                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WezTerm       | `~/.config/dotfiles/local/.config/wezterm/wezterm.lua`, returning `function(config, wezterm)` that changes `config`                                     |
+| Neovim        | `~/.config/dotfiles/local/.config/nvim/`: `init.lua` runs last, `plugin/` and `after/` load, `lua/plugins-local/` holds lazy.nvim specs                 |
+| Starship      | `~/.config/dotfiles/local/.config/starship.toml`, merged with the shared file into `~/.cache/dotfiles/` before each prompt                              |
+| atuin         | `~/.config/dotfiles/local/.config/atuin/config.toml`, merged the same way                                                                               |
+| Claude, Codex | Overlays under `~/.config/dotfiles/local/`, see [Coding agents](universal/agents/README.md)                                                             |
+| Zebar (macOS) | `local.js` next to the bar, see [Widgets of one machine](windows/config/.glzr/zebar/sakyasumedh.aurora@1.0.0-modified/README.md#widgets-of-one-machine) |
+| tmux          | `~/.tmux.local.conf`                                                                                                                                    |
+| SSH (macOS)   | `~/.ssh/config`, which includes the shared drop-in                                                                                                      |
+| git           | `~/.gitconfig`, which includes the shared config                                                                                                        |
+| zsh           | `~/.zshrc` and `~/.zshrc.d/`                                                                                                                            |
 
 WezTerm reloads when its local file changes, but can't watch one that doesn't
 exist yet: reload once with `Ctrl+Shift+R` after creating it.

@@ -92,8 +92,17 @@ i.nf {
 }
 .center {
   justify-self: center;
+  max-width: 100%;
 }
-/* Keeps the right island on the right in bar-macos.html, which has no center island. */
+/* In bar-macos.html, which often has nothing to show there */
+.center:empty {
+  display: none;
+}
+/* Its center shrinks before it covers the sides */
+.app.macos {
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+}
+/* Keeps the right island on the right while bar-macos.html has no center island. */
 .right {
   grid-column: 3;
   justify-self: end;
@@ -324,6 +333,38 @@ i.nf {
   color: var(--peach);
 }
 
+.chip.waiting {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.chip.waiting.more {
+  flex-shrink: 0;
+}
+.waiting .dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+}
+.waiting.needs-you .dot {
+  background: var(--red);
+}
+.waiting .title {
+  min-width: 0;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.waiting .age,
+.waiting.more {
+  color: var(--text-dim);
+}
+
+.claude-sessions .count.background {
+  color: var(--accent);
+}
+
 .claude-usage .window {
   color: var(--text-dim);
 }
@@ -471,6 +512,9 @@ i.nf {
 }
 .tooltip .working h2 {
   color: var(--yellow);
+}
+.tooltip .background h2 {
+  color: var(--accent);
 }
 .tooltip dl {
   display: grid;
