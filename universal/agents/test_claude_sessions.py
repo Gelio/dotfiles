@@ -25,8 +25,13 @@ def agent(key, status, **fields):
     return {"sessionId": key, "name": key, "status": status, "cwd": "/x/app"} | fields
 
 
-def pane(visible=False):
-    return {"pane": "%1", "location": "main:0.0", "visible": visible}
+def pane(visible=False, unattended=False):
+    return {
+        "pane": "%1",
+        "location": "main:0.0",
+        "visible": visible,
+        "unattended": unattended,
+    }
 
 
 class UpdateTest(unittest.TestCase):
@@ -90,6 +95,42 @@ class UpdateTest(unittest.TestCase):
         )
         self.assertEqual([s["id"] for s in result], ["c", "b", "a", "e"])
 
+    def test_longest_waiting_first(self):
+        self.update(*(agent(name, "busy") for name in "abcd"), now=1)
+        busy = agent("c", "busy"), agent("d", "busy")
+        self.update(agent("a", "idle"), agent("b", "busy"), *busy, now=2)
+        result = self.update(agent("a", "idle"), agent("b", "idle"), *busy, now=3)
+        self.assertEqual([s["id"] for s in result][:2], ["a", "b"])
+
+    def test_background_work_is_not_done(self):
+        work = mock.patch.object(
+            sessions, "background_work", return_value=["shell: Wait", "monitor: CI"]
+        )
+        with work:
+            session = self.update(agent("a", "busy"))[0]
+            self.assertEqual(session["status"], "background")
+            self.assertEqual(session["reason"], "waits for shell: Wait +1")
+            # Claude Code says idle once nothing runs, even without a new turn
+            self.assertEqual(self.status(agent("a", "idle")), "done")
+
+    def test_only_a_server_left_is_done(self):
+        self.update(agent("a", "busy"))
+        with mock.patch.object(sessions, "background_work", return_value=[]):
+            self.assertEqual(self.status(agent("a", "busy")), "done")
+
+    def test_unattended_sessions_come_last_unless_they_ask(self):
+        panes = {5: pane(unattended=True)}
+        self.update(agent("a", "busy", pid=5), agent("b", "idle"), panes=panes)
+        ended = agent("a", "idle", pid=5)
+        result = self.update(ended, agent("b", "idle"), panes=panes)
+        self.assertEqual(
+            [(s["id"], s["status"]) for s in result],
+            [("b", "idle"), ("a", "unattended")],
+        )
+        self.assertEqual(result[1]["reason"], "finished")
+        asks = agent("a", "waiting", pid=5)
+        self.assertEqual(self.status(asks, panes=panes), "needs-you")
+
     def test_background_sessions_use_state(self):
         blocked = {"sessionId": "a", "state": "blocked", "cwd": "/x"}
         working = {"sessionId": "b", "state": "working", "cwd": "/x"}
@@ -129,6 +170,66 @@ class UpdateTest(unittest.TestCase):
     def test_control_characters_cannot_break_a_row(self):
         session = self.update(agent("a", "busy", name="one\ttwo\n\x1b[31mthree"))[0]
         self.assertEqual(session["title"], "one two [31mthree")
+
+
+class BackgroundTest(unittest.TestCase):
+    def setUp(self):
+        cache = tempfile.TemporaryDirectory()
+        self.addCleanup(cache.cleanup)
+        environment = mock.patch.dict(os.environ, XDG_CACHE_HOME=cache.name)
+        environment.start()
+        self.addCleanup(environment.stop)
+
+    def record(self, name, *commands):
+        tasks = [{"type": "shell", "command": command} for command in commands]
+        event = {"session_id": "a", "hook_event_name": name, "background_tasks": tasks}
+        sessions.record_background(event)
+        return sessions.background_work("a")
+
+    def test_remembers_work_until_the_next_turn(self):
+        self.assertEqual(self.record("Stop", "sleep 9"), ["shell: sleep 9"])
+        self.assertIsNone(self.record("UserPromptSubmit"))
+        self.assertEqual(self.record("Stop", "pnpm dev"), [])
+        self.assertIsNone(self.record("Stop"))
+        self.record("Stop", "sleep 9")
+        self.assertIsNone(self.record("SessionEnd"))
+
+    def test_survives_bad_input(self):
+        for text in ("", "[]", "{}", "not JSON"):
+            hook = [str(SCRIPT), "hook"]
+            result = subprocess.run(hook, input=text, text=True, stderr=-3, check=False)
+            self.assertEqual(result.returncode, 0)
+
+    def test_tells_servers_from_work(self):
+        servers = (
+            "pnpm dev",
+            "cd app && npm run dev",
+            "pnpm --filter web start",
+            "npm run dev:web",
+            "npx vite --port 3000",
+            "vite",
+            "next dev",
+            "python3 -m http.server 8000",
+            "docker compose up",
+            "tail -n 5 -f log.txt",
+            "tsc --watch",
+        )
+        work = (
+            "npm test",
+            "pnpm build",
+            "pnpm vitest run",
+            "npx vite build",
+            "gh run watch 123",
+            "sleep 60; gh pr checks",
+            "make deploy",
+            "pnpm install && ./start.sh",
+            "jest --watch=false",
+            "cat devices/start",
+        )
+        for command in servers:
+            self.assertTrue(sessions.SERVER.search(command), command)
+        for command in work:
+            self.assertFalse(sessions.SERVER.search(command), command)
 
 
 class FormatTest(unittest.TestCase):
@@ -322,7 +423,7 @@ if [ "$1" = list-clients ]; then printf '5\\told\\n9\\tnew\\n'; fi""",
 
     def test_removes_marks_without_sessions_or_a_cache(self):
         self.answer.write_text("[]")
-        pane = "1\\t%1\\tmain:0.0\\t1\\t@1\\tdone\\tmain\\n"
+        pane = "1\\t%1\\tmain:0.0\\t1\\t@1\\tdone\\t\\tmain\\n"
         self.command(
             "tmux",
             f"""echo "$*" >> {self.home}/tmux

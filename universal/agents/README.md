@@ -128,12 +128,30 @@ can't compare lockfiles, and the desktop app ignores it.
 `claude-sessions` lists the Claude Code sessions on this machine, the ones that
 need you first:
 
-| Status    | Meaning                                    |
-| --------- | ------------------------------------------ |
-| needs you | Waiting for a permission or an answer      |
-| done      | Finished, and you haven't looked at it yet |
-| working   | Busy                                       |
-| idle      | Finished, and you've seen it               |
+| Status        | Meaning                                                  |
+| ------------- | -------------------------------------------------------- |
+| needs you     | Waiting for a permission or an answer                    |
+| done          | Finished, and you haven't looked at it yet               |
+| working       | Busy                                                     |
+| in background | The turn ended, and Claude goes on once its work is done |
+| idle          | Finished, and you've seen it                             |
+| unattended    | In a pane marked as such, whatever it does               |
+
+Of the sessions that need you or are done, the one that has waited longest comes
+first.
+
+"In background" is a session whose own shell, monitor or subagent still runs.
+Servers that never finish, such as `pnpm dev`, don't count (`SERVER` in the
+script). `claude agents` calls all of these busy, so `claude-sessions hook`, which
+runs as a `UserPromptSubmit`, `Stop` and `SessionEnd` hook, remembers what runs
+after a turn.
+
+Mark a session that works through a task without you when you start it, by its
+tmux pane. It is then counted apart, but still shows up when it asks something:
+
+```bash
+tmux new-window 'tmux set-option -p @claude_unattended 1; claude'
+```
 
 A session counts as seen once its tmux pane is on screen in a focused terminal,
 or it gets a new prompt. Desktop app sessions have no pane, so only a prompt
@@ -160,7 +178,7 @@ tokens. Both commands keep the answer in `~/.cache/claude-rate-limits.json`.
 `usage` got within seconds.
 
 The statuses come from `claude agents --json`, which is a research preview. What
-it doesn't tell, such as which sessions you have seen, is in
+it doesn't tell, such as which sessions you have seen or what they wait for, is in
 `~/.cache/claude-sessions/`.
 
 ## Vendored skills
