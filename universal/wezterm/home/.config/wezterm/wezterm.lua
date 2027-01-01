@@ -162,6 +162,12 @@ table.insert(config.mouse_bindings, {
 	mods = "SHIFT",
 	action = act.SelectTextAtMouseCursor("Cell"),
 })
+-- There is no default for this one, so dragging with shift would select nothing
+table.insert(config.mouse_bindings, {
+	event = { Drag = { streak = 1, button = "Left" } },
+	mods = "SHIFT",
+	action = act.ExtendSelectionToMouseCursor("Cell"),
+})
 
 if is_macos then
 	-- disable_default_key_bindings also removes the usual macOS shortcuts.
