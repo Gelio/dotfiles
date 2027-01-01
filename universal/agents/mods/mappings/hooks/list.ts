@@ -4,14 +4,21 @@ export type Mapping = MappingsEntry & { mod: string }
 
 type Command = { name: string; description: string; plugin?: string }
 
-/** The actions that move the keyboard between the prompt and a pane. */
-const FOCUS_ACTIONS: Record<string, string> = {
-  'abovePrompt:focus': 'Go to the open pane',
-  'abovePrompt:leave': 'Go back to the prompt',
+/** Claude Code's own actions that `keybindings.json` binds, by the group they are listed in. */
+const ACTIONS: Record<string, { mod: string; description: string }> = {
+  'abovePrompt:focus': { mod: 'panes', description: 'Go to the open pane' },
+  'abovePrompt:leave': { mod: 'panes', description: 'Go back to the prompt' },
+  'pane:next': { mod: 'panes', description: 'Go to the next pane' },
+  'pane:previous': { mod: 'panes', description: 'Go to the previous pane' },
+  'chat:undo': { mod: 'prompt', description: 'Undo the last change to the prompt' },
+  'scroll:halfPageUp': { mod: 'scrolling', description: 'Scroll the transcript up by half a page' },
+  'scroll:halfPageDown': { mod: 'scrolling', description: 'Scroll the transcript down by half a page' },
+  'scroll:top': { mod: 'scrolling', description: "Go to the transcript's start" },
+  'scroll:bottom': { mod: 'scrolling', description: "Go to the transcript's end" },
 }
 
 /**
- * The commands and focus actions that `keybindings.json` binds to keys. One bound
+ * The commands and the `ACTIONS` that `keybindings.json` binds to keys. One bound
  * the same way in several contexts is listed once.
  */
 export const boundCommands = (keybindings: string, commands: readonly Command[]): Mapping[] => {
@@ -21,8 +28,8 @@ export const boundCommands = (keybindings: string, commands: readonly Command[])
 
   const found = bindings.flatMap(block =>
     Object.entries(block.bindings ?? {}).flatMap(([keys, action]) => {
-      const move = action ? FOCUS_ACTIONS[action] : undefined
-      if (move) return { keys, description: move, mod: 'panes' }
+      const known = action ? ACTIONS[action] : undefined
+      if (known) return { keys, ...known }
       if (!action?.startsWith('command:')) return []
       const name = action.slice('command:'.length)
       const command = commands.find(one => one.name === name)

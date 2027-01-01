@@ -7,14 +7,28 @@
       "bindings": {
         "ctrl+x q": "command:quote",
         "ctrl+x ?": "command:mappings",
-        "ctrl+x l": "abovePrompt:focus"
+        "ctrl+x l": "abovePrompt:focus",
+        "ctrl+x u": "chat:undo",
+        "ctrl+l": null
       }
     },
     {
       "context": "Pane",
       "bindings": {
         "ctrl+x ?": "command:mappings",
-        "ctrl+x h": "abovePrompt:leave"
+        "ctrl+x h": "abovePrompt:leave",
+        "ctrl+x l": "pane:next",
+        "ctrl+x n": "pane:next",
+        "ctrl+x p": "pane:previous"
+      }
+    },
+    {
+      "context": "Scroll",
+      "bindings": {
+        "ctrl+x ctrl+u": "scroll:halfPageUp",
+        "ctrl+x ctrl+d": "scroll:halfPageDown",
+        "ctrl+x g": "scroll:top",
+        "ctrl+x shift+g": "scroll:bottom"
       }
     }
   ]
