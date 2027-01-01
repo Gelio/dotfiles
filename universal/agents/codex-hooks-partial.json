@@ -1,3 +1,70 @@
 {
-  "hooks": {}
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -x ~/.local/bin/claude-link-node-modules ] || ~/.local/bin/claude-link-node-modules"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -x ~/.local/bin/claude-keep-awake ] || ~/.local/bin/claude-keep-awake hook"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -x ~/.local/bin/claude-keep-awake ] || ~/.local/bin/claude-keep-awake hook"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -x ~/.local/bin/claude-keep-awake ] || ~/.local/bin/claude-keep-awake hook"
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -x ~/.local/bin/claude-keep-awake ] || ~/.local/bin/claude-keep-awake hook"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ ! -x ~/.local/bin/claude-keep-awake ] || ~/.local/bin/claude-keep-awake hook"
+          }
+        ]
+      }
+    ]
+  }
 }

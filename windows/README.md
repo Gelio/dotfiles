@@ -46,10 +46,10 @@ each monitor's bar has a `claude-sessions watch` open.
 - `glazewm-gather-workspaces`: puts GlazeWM's workspaces back on the right
   monitors after Windows drops the external ones during sleep or lock. GlazeWM
   runs it from Alt+Shift+G.
-- `claude-keep-awake`: keeps Windows awake while Claude Code works, through the
-  hooks in `universal/agents/settings-partial.json`. It lets go when the turn
-  ends, unless background work is running or the session waits for a usage limit
-  to reset. `touch ~/.cache/claude-keep-awake/off` turns it off.
+- `claude-keep-awake`: keeps Windows awake while Claude Code or Codex works,
+  through the hooks in `universal/agents/settings-partial.json` and
+  `codex-hooks-partial.json`. It lets go when the turn ends, unless Claude Code
+  has background work running or waits for a usage limit to reset. `touch ~/.cache/claude-keep-awake/off` turns it off.
   `claude-keep-awake status` shows which sessions keep Windows awake, and whether
   its updates are paused.
 
