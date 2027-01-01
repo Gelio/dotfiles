@@ -80,7 +80,7 @@ export const register: Register = on => {
           <Box key={mod} flexDirection="column" marginBottom={1}>
             <Text bold>{mod}</Text>
             {entries.map(({ keys, description }) => (
-              <Text key={keys}>
+              <Text key={`${keys} ${description}`}>
                 {'  '}
                 <Text color="suggestion">{keys.padEnd(width)}</Text>
                 {'  '}

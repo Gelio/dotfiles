@@ -6,10 +6,10 @@ type Command = { name: string; description: string; plugin?: string }
 
 /** Claude Code's own actions that `keybindings.json` binds, by the group they are listed in. */
 const ACTIONS: Record<string, { mod: string; description: string }> = {
-  'abovePrompt:focus': { mod: 'panes', description: 'Go to the open pane' },
+  'abovePrompt:focus': { mod: 'panes', description: 'From the prompt, go to the open pane' },
   'abovePrompt:leave': { mod: 'panes', description: 'Go back to the prompt' },
-  'pane:next': { mod: 'panes', description: 'Go to the next pane' },
-  'pane:previous': { mod: 'panes', description: 'Go to the previous pane' },
+  'pane:next': { mod: 'panes', description: 'From a pane, go to the next one' },
+  'pane:previous': { mod: 'panes', description: 'From a pane, go to the previous one' },
   'chat:undo': { mod: 'prompt', description: 'Undo the last change to the prompt' },
   'scroll:halfPageUp': { mod: 'scrolling', description: 'Scroll the transcript up by half a page' },
   'scroll:halfPageDown': { mod: 'scrolling', description: 'Scroll the transcript down by half a page' },
