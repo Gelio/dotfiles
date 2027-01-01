@@ -114,11 +114,11 @@ async function focusApp(wm, processName) {
 
 async function showInTmux(wm, ...args) {
   try {
-    const [, { exitCode, stderr }] = await Promise.all([
+    const [, { code, stderr }] = await Promise.all([
       focusApp(wm, /^wezterm/i),
       zebar.shellExec(...claudeSessions(...args)),
     ]);
-    if (exitCode) console.error(stderr);
+    if (code) console.error(stderr);
   } catch (err) {
     console.error('Showing the session failed', err);
   }
