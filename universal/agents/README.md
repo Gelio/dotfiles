@@ -68,6 +68,13 @@ label for this machine, from `~/.config/dotfiles/local/device-relay.json`:
 { "repo": "<owner>/<name>", "source_label": "from:desktop" }
 ```
 
+The `harden` skill logs what it hardened in the file that
+`~/.config/dotfiles/local/harden.json` names. Without it, there is no log:
+
+```json
+{ "log": "~/notes/hardenings.md" }
+```
+
 ## Layout
 
 | Source                        | Installed as                                                                                                                       |
@@ -84,11 +91,11 @@ Edit authored skills under `home/.agents/skills/`.
 
 `ctrl+x ?` lists the mappings that mods add:
 
-| Mod               | Mappings                                                                                                                                                                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mappings`        | `ctrl+x ?` opens and closes that list. `ctrl+x l` goes to the open pane and `ctrl+x h` back to the prompt. The list's header is highlighted while it has the keyboard                                                                                         |
-| `quote-selection` | `ctrl+x q` quotes the selected transcript text in the prompt                                                                                                                                                                                                  |
-| `transcript-nav`  | `ctrl+x k` and `ctrl+x j` jump to your previous and next prompt. While scrolled back, the prompt's top border shows the position, such as `~412/1830 23%, 1418 lines below`. A `~` means that some rows have not been drawn yet, so their lines are estimates |
+| Mod               | Mappings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mappings`        | `ctrl+x ?` opens and closes that list. `ctrl+x l` goes to the open pane and `ctrl+x h` back to the prompt. The list's header is highlighted while it has the keyboard                                                                                                                                                                                                                                                                                                                                            |
+| `quote-selection` | `ctrl+x q` quotes the selected transcript text in the prompt, or the clipboard when nothing is selected. The first line says which of the two it was                                                                                                                                                                                                                                                                                                                                                             |
+| `transcript-nav`  | `ctrl+x k` and `ctrl+x j` jump to your previous and next prompt, `ctrl+x e` and `ctrl+x f` to the earlier and following message, Claude's included. `ctrl+x t` goes back to where the last jump started, `ctrl+x i` forward again. While scrolled back, the prompt's top border shows the position, such as `~412/1830 23%, 1418 lines below`. A `~` means that some rows have not been drawn yet, so their lines are estimates. Once more arrives below, it says that instead: `12 new below: 8 reply, 4 tools` |
 
 A new mod gets its mappings into the list in one of two ways:
 
@@ -104,7 +111,13 @@ A new mod gets its mappings into the list in one of two ways:
   ```
 
   Claude Code passes `ctrl+x` with a letter to mods, except the letters `a`, `d`,
-  `h`, `m`, `o`, `p`, `r` and `y` (as of 2.1.358).
+  `b`, `h`, `m`, `o`, `p`, `r`, `x` and `y` (as of 2.1.358), punctuation, and the
+  letters that `keybindings.json` binds in any context.
+
+`keybindings.json` also binds some of Claude Code's own actions: undo on
+`ctrl+x u`, moving between panes, and scrolling the transcript. They are in the
+list because `ACTIONS` in `mods/mappings/hooks/list.ts` describes them, so add a
+new one there too. `ctrl+l` does nothing, so that it can't clear a draft.
 
 Check a mod with `claude plugin validate <folder>` and
 `claude plugin test <folder>`.
@@ -123,20 +136,41 @@ can't compare lockfiles, and the desktop app ignores it.
 `claude-sessions` lists the Claude Code sessions on this machine, the ones that
 need you first:
 
-| Status    | Meaning                                    |
-| --------- | ------------------------------------------ |
-| needs you | Waiting for a permission or an answer      |
-| done      | Finished, and you haven't looked at it yet |
-| working   | Busy                                       |
-| idle      | Finished, and you've seen it               |
+| Status        | Meaning                                                  |
+| ------------- | -------------------------------------------------------- |
+| needs you     | Waiting for a permission or an answer                    |
+| done          | Finished, and you haven't looked at it yet               |
+| working       | Busy                                                     |
+| in background | The turn ended, and Claude goes on once its work is done |
+| idle          | Finished, and you've seen it                             |
+| unattended    | In a pane marked as such, whatever it does               |
+
+Of the sessions that need you or are done, the one that has waited longest comes
+first.
+
+"In background" is a session whose own shell, monitor or subagent still runs.
+Servers that never finish, such as `pnpm dev`, don't count (`SERVER` in the
+script). `claude agents` calls all of these busy, so `claude-sessions hook`, which
+runs as a `UserPromptSubmit`, `Stop` and `SessionEnd` hook, remembers what runs
+after a turn.
+
+Mark a session that works through a task without you when you start it, by its
+tmux pane. It is then counted apart, but still shows up when it asks something:
+
+```bash
+tmux new-window 'tmux set-option -p @claude_unattended 1; claude'
+```
 
 A session counts as seen once its tmux pane is on screen in a focused terminal,
 or it gets a new prompt. Desktop app sessions have no pane, so only a prompt
 counts for them. After a day, done becomes idle. Cloud sessions aren't listed.
 
 - `prefix a` in tmux opens a picker, `claude-sessions pick`, that goes to the
-  chosen session's pane.
+  chosen session's pane. `▸` marks the session you came from, and one in a
+  worktree shows as `repository/worktree`.
 - tmux's status bar shows the counts, without idle sessions and zeros.
+- A window in tmux's window list has a red dot while one of its sessions needs you,
+  and a green one while one is done.
 - `claude-sessions popup` opens that picker, and `claude-sessions go PANE` shows a
   pane, in the tmux client you used last. Clicks in Zebar use them.
 - `claude-sessions watch` prints a line of JSON whenever something changes, until
@@ -152,7 +186,7 @@ tokens. Both commands keep the answer in `~/.cache/claude-rate-limits.json`.
 `usage` got within seconds.
 
 The statuses come from `claude agents --json`, which is a research preview. What
-it doesn't tell, such as which sessions you have seen, is in
+it doesn't tell, such as which sessions you have seen or what they wait for, is in
 `~/.cache/claude-sessions/`.
 
 ## Vendored skills

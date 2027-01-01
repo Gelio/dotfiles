@@ -3,3 +3,6 @@
 # Python bytecode cache
 __pycache__/
 *.py[cod]
+
+# Widgets that one machine adds to Zebar's Mac bar
+windows/config/.glzr/zebar/*/local.js

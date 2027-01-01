@@ -90,6 +90,10 @@
           {
             "type": "command",
             "command": "[ ! -x ~/.local/bin/claude-keep-awake ] || ~/.local/bin/claude-keep-awake hook"
+          },
+          {
+            "type": "command",
+            "command": "[ ! -x ~/.local/bin/claude-sessions ] || ~/.local/bin/claude-sessions hook"
           }
         ]
       }
@@ -112,6 +116,10 @@
           {
             "type": "command",
             "command": "[ ! -x ~/.local/bin/claude-keep-awake ] || ~/.local/bin/claude-keep-awake hook"
+          },
+          {
+            "type": "command",
+            "command": "[ ! -x ~/.local/bin/claude-sessions ] || ~/.local/bin/claude-sessions hook"
           }
         ]
       }
@@ -145,6 +153,10 @@
           {
             "type": "command",
             "command": "[ ! -x ~/.local/bin/claude-keep-awake ] || ~/.local/bin/claude-keep-awake hook"
+          },
+          {
+            "type": "command",
+            "command": "[ ! -x ~/.local/bin/claude-sessions ] || ~/.local/bin/claude-sessions hook"
           }
         ]
       }

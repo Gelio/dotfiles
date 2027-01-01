@@ -1,5 +1,5 @@
 {
   "name": "quote-selection",
   "version": "0.1.0",
-  "description": "/quote inserts the text selected in the transcript into the prompt as a Markdown quote"
+  "description": "/quote inserts the text selected in the transcript, or the clipboard, into the prompt as a Markdown quote"
 }

@@ -1,8 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { OnScreen, Row } from './transcript'
-import { addRows, formatPosition, inView, positionOf, promptsFrom, rowId } from './transcript'
+import type { Place } from './jumps'
+import { createJumpList } from './jumps'
+import type { OnScreen, Row, RowKind } from './transcript'
+import { addRows, formatPosition, inView, placeOf, positionOf, rowId, targetsFrom } from './transcript'
 
 /** The most that one `$.fs.read` returns. */
 const MAX_READ = 4 * 1024 * 1024
@@ -10,11 +12,23 @@ const MAX_READ = 4 * 1024 * 1024
 /** The border shows through plain spaces. */
 const NBSP = '\u00a0'
 
-const PREVIOUS = 'ctrl+x k'
-const NEXT = 'ctrl+x j'
+/** How often to look for new rows while scrolled back. Nothing reports those below. */
+const WATCH_MS = 1000
+
+const MESSAGES: readonly RowKind[] = ['prompt', 'reply']
+const JUMPS = [
+  { keys: 'ctrl+x k', direction: 'previous', kinds: ['prompt'], description: 'Scroll to your previous prompt' },
+  { keys: 'ctrl+x j', direction: 'next', kinds: ['prompt'], description: 'Scroll to your next prompt, or to the bottom' },
+  { keys: 'ctrl+x e', direction: 'previous', kinds: MESSAGES, description: "Scroll to the earlier message, yours or Claude's" },
+  { keys: 'ctrl+x f', direction: 'next', kinds: MESSAGES, description: 'Scroll to the following message, or to the bottom' },
+] as const
+// Neovim's ctrl+o isn't possible, see below. Its ctrl+t goes back in the tag stack
+const BACK = 'ctrl+x t'
+const FORWARD = 'ctrl+x i'
 const MAPPINGS = [
-  { keys: PREVIOUS, description: 'Scroll to your previous prompt' },
-  { keys: NEXT, description: 'Scroll to your next prompt, or to the bottom' },
+  ...JUMPS.map(({ keys, description }) => ({ keys, description })),
+  { keys: BACK, description: 'Go back to where the last jump started' },
+  { keys: FORWARD, description: 'Go forward again' },
 ]
 
 const status = atom({ plugin: 'transcript-nav', key: 'position' } as const, null)
@@ -27,6 +41,10 @@ let heights = new Map<string, number>()
 const reported = new Map<string, OnScreen>()
 let isScrolledBack = false
 let isUpdateQueued = false
+let isWatching = false
+/** The first row that arrived since the scrolling started, once the file was read. */
+let firstNew: number | undefined
+const jumps = createJumpList()
 let lastTarget: string | undefined
 // Until Claude Code reports what is on screen after a jump, keys pressed in quick
 // succession continue from its target
@@ -42,6 +60,7 @@ const readRows = async ($: EngineInterface) => {
   if (path !== file.path || size < file.offset) {
     file = { path, offset: 0, rest: '' }
     rows = []
+    firstNew = undefined
   }
   while (file.offset < size) {
     const length = Math.min(MAX_READ, size - file.offset)
@@ -63,22 +82,54 @@ const updateStatus = async ($: EngineInterface) => {
   await $.clock.sleep(50).catch(() => {})
   isUpdateQueued = false
   if (isScrolledBack) await readRows($)
-  const position = isScrolledBack ? positionOf(rows, heights, inView(rows, heights, reported)) : undefined
+  if (isScrolledBack) firstNew ??= rows.length
+  const position = isScrolledBack ? positionOf(rows, heights, inView(rows, heights, reported), firstNew) : undefined
   await update($, status, () => (position ? formatPosition(position) : null))
 }
 
-const jump = async ($: EngineInterface, direction: 'previous' | 'next') => {
+const watch = async ($: EngineInterface) => {
+  if (isWatching) return
+  isWatching = true
+  try {
+    while (isScrolledBack) {
+      await $.clock.sleep(WATCH_MS)
+      await updateStatus($)
+    }
+  } catch {
+    // Scrolling still updates the position
+  }
+  isWatching = false
+}
+
+const currentPlace = (): Place => {
+  if (isJumping && lastTarget) return lastTarget
+  return isScrolledBack ? (placeOf(rows, inView(rows, heights, reported)) ?? null) : null
+}
+
+const scrollTo = async ($: EngineInterface, requestId: string) => {
+  // Refused for a message that is no longer shown, such as a rewound one
+  const { deny } = await $.ui.scroll({ to: { requestId }, block: 'start' })
+  if (deny !== undefined) return false
+  lastTarget = requestId
+  isJumping = true
+  return true
+}
+
+const jump = async ($: EngineInterface, direction: 'previous' | 'next', kinds: readonly RowKind[]) => {
   await readRows($)
+  const start = currentPlace()
   const from =
     isJumping && lastTarget ? new Map([[lastTarget, { first: 0, last: 0, of: 1 }]]) : inView(rows, heights, reported)
-  for (const requestId of promptsFrom(rows, from, direction, lastTarget)) {
-    // Refused for a prompt that is no longer shown, such as a rewound one
-    const { deny } = await $.ui.scroll({ to: { requestId }, block: 'start' })
-    if (deny === undefined) {
-      lastTarget = requestId
-      isJumping = true
+  for (const requestId of targetsFrom(rows, from, direction, kinds, lastTarget)) {
+    if (await scrollTo($, requestId)) {
+      jumps.record(start)
       return true
     }
+  }
+  // The caller goes to the bottom then
+  if (direction === 'next' && start !== null) {
+    jumps.record(start)
+    isJumping = false
   }
   return false
 }
@@ -122,33 +173,57 @@ export const register: Register = on => {
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     const position = await read($, status)
     if (e.surface !== 'terminal') return next(e)
-    const { view } = e.props
+    const { view, maxColumns } = e.props
     const was = isScrolledBack
     // An agent's transcript is in another file
     isScrolledBack = view.isScrolledBack === true && view.agentId === undefined
-    if (was !== isScrolledBack) void updateStatus($)
+    if (was !== isScrolledBack) {
+      firstNew = undefined
+      // The view is no longer at it, even if it is just above
+      if (!isScrolledBack) lastTarget = undefined
+      void updateStatus($)
+      void watch($)
+    }
     // `position` alone can be out of date: it outlives this module, which Claude
     // Code may replace at any time, and then nothing clears it
     if (!isScrolledBack || position === null) return next(e)
+    // It would wrap otherwise. What is below matters more than the numbers
+    const shown = position.length + 2 > maxColumns ? position.replace(/^.*?, /, '') : position
     const { Box, Text } = $.ui.resolve(e)
     return (
       <Box width={0}>
         <Box position="absolute" anchor="above" bottom={-2} right={2}>
-          <Text dimColor>{` ${position} `.replaceAll(' ', NBSP)}</Text>
+          <Text dimColor>{` ${shown} `.replaceAll(' ', NBSP)}</Text>
         </Box>
       </Box>
     )
   })
 
   // Not commands bound in keybindings.json: running a command scrolls to the
-  // bottom. Claude Code only passes on some letters after ctrl+x, and not "o".
-  on('ui.key', { component: 'Prompt', key: PREVIOUS }, async $ => {
-    if (!(await jump($, 'previous'))) $.ui.toast('No earlier prompt')
-    return {}
-  })
+  // bottom. Claude Code only passes on some letters after ctrl+x, and not "o", nor
+  // those that keybindings.json binds for a pane.
+  for (const { keys, direction, kinds } of JUMPS) {
+    on('ui.key', { component: 'Prompt', key: keys }, async ($, e, next) => {
+      if (await jump($, direction, kinds)) return {}
+      if (direction === 'next') return next({ ...e, action: 'scroll:bottom' })
+      $.ui.toast(kinds === MESSAGES ? 'No earlier message' : 'No earlier prompt')
+      return {}
+    })
+  }
 
-  on('ui.key', { component: 'Prompt', key: NEXT }, async ($, e, next) => {
-    if (await jump($, 'next')) return {}
-    return next({ ...e, action: 'scroll:bottom' })
-  })
+  for (const key of [BACK, FORWARD]) {
+    on('ui.key', { component: 'Prompt', key }, async ($, e, next) => {
+      const place = key === BACK ? jumps.back(currentPlace()) : jumps.forward()
+      if (!place) {
+        $.ui.toast(key === BACK ? 'No jump to go back to' : 'No jump to go forward to')
+        return {}
+      }
+      if (place.to === null) {
+        isJumping = false
+        return next({ ...e, action: 'scroll:bottom' })
+      }
+      if (!(await scrollTo($, place.to))) $.ui.toast('That message is no longer shown')
+      return {}
+    })
+  }
 }

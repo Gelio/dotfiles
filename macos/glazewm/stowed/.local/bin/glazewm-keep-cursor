@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Runs a GlazeWM command, then puts the cursor back where it was.
+
+  glazewm-keep-cursor focus --workspace 3
+
+For switches that start with the mouse, such as a click in Zebar's bar. With
+`cursor_jump` on `window_focus`, GlazeWM moves the cursor to the window it
+focuses, and it can't leave that out for a single command. It moves the cursor
+before it answers, so this can move it back after that.
+"""
+
+import ctypes
+import os
+import shutil
+import subprocess
+import sys
+
+GLAZEWM = "/Applications/GlazeWM.app/Contents/MacOS/glazewm"
+
+
+class Point(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double)]
+
+
+def load_graphics():
+    frameworks = "/System/Library/Frameworks"
+    graphics = ctypes.CDLL(f"{frameworks}/CoreGraphics.framework/CoreGraphics")
+    graphics.CGEventCreate.argtypes = [ctypes.c_void_p]
+    graphics.CGEventCreate.restype = ctypes.c_void_p
+    graphics.CGEventGetLocation.argtypes = [ctypes.c_void_p]
+    graphics.CGEventGetLocation.restype = Point
+    graphics.CGWarpMouseCursorPosition.argtypes = [Point]
+    graphics.CGAssociateMouseAndMouseCursorPosition.argtypes = [ctypes.c_uint32]
+    graphics.CFRelease.argtypes = [ctypes.c_void_p]
+    return graphics
+
+
+def cursor(graphics) -> Point:
+    event = graphics.CGEventCreate(None)
+    location = graphics.CGEventGetLocation(event)
+    graphics.CFRelease(event)
+    return location
+
+
+def main() -> int:
+    if len(sys.argv) < 2:
+        print(f"usage: {os.path.basename(sys.argv[0])} <command>", file=sys.stderr)
+        return 2
+    glazewm = GLAZEWM if os.access(GLAZEWM, os.X_OK) else shutil.which("glazewm")
+    if not glazewm:
+        print("glazewm-keep-cursor: glazewm not found", file=sys.stderr)
+        return 127
+    graphics = load_graphics()
+    before = cursor(graphics)
+    command = [glazewm, "command", *sys.argv[1:]]
+    status = subprocess.run(command, stdout=subprocess.DEVNULL, check=False).returncode
+    after = cursor(graphics)
+    if (after.x, after.y) != (before.x, before.y):
+        graphics.CGWarpMouseCursorPosition(before)
+        # macOS ignores the mouse for a moment after a warp, unless asked not to
+        graphics.CGAssociateMouseAndMouseCursorPosition(1)
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())

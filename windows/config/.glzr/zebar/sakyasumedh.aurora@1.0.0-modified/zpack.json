@@ -112,6 +112,14 @@
           {
             "program": "sh",
             "argsRegex": "^-c exec ~/\\.local/bin/claude-sessions (watch|popup|go %\\d+)$"
+          },
+          {
+            "program": "sh",
+            "argsRegex": "^-c exec ~/\\.local/bin/glazewm-keep-cursor (focus|move) [a-z0-9 -]+$"
+          },
+          {
+            "program": "sh",
+            "argsRegex": "^-c exec ~/\\.local/bin/zebar-[a-z0-9-]+( [A-Za-z0-9_.:=%+,@/-]+)*$"
           }
         ]
       },

@@ -9,6 +9,8 @@
   claude-sessions watch        a line of JSON per change, for Zebar's widgets;
                                stops when its stdin closes
   claude-sessions usage        how much of the Claude plan is used, as JSON
+  claude-sessions hook         for Claude Code's UserPromptSubmit, Stop and
+                               SessionEnd hooks, with the event on stdin
 
 The current client is the one last used, unless --client names another.
 
@@ -16,6 +18,13 @@ The current client is the one last used, unless --client names another.
 also remembers which finished sessions you haven't looked at. One counts as
 looked at once its tmux pane is on screen in a focused terminal, or it gets a
 new prompt. Sessions in the desktop app have no pane, so only a prompt counts.
+
+After a turn, a session stays busy for as long as its own background work runs,
+because Claude continues by itself after that. The hooks tell this apart from a
+turn, and from a server that only runs on. Sessions in a tmux pane with
+the option @claude_unattended are listed apart, unless they ask something:
+
+  tmux set-option -p @claude_unattended 1
 
 `watch` and `usage` share what Claude Code last said about the plan, so either
 one asking updates the other.
@@ -39,17 +48,46 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 NEEDS_YOU, DONE, WORKING, IDLE = "needs-you", "done", "working", "idle"
+BACKGROUND, UNATTENDED = "background", "unattended"
 # Also the order of the lists
-STATUSES = [NEEDS_YOU, DONE, WORKING, IDLE]
+STATUSES = [NEEDS_YOU, DONE, WORKING, BACKGROUND, IDLE, UNATTENDED]
 LABELS = {
     NEEDS_YOU: "needs you",
     DONE: "done",
     WORKING: "working",
+    BACKGROUND: "in background",
     IDLE: "idle",
+    UNATTENDED: "unattended",
 }
-ANSI = {NEEDS_YOU: "31", DONE: "32", WORKING: "33", IDLE: "2"}
+LABEL_WIDTH = max(map(len, LABELS.values()))
+ANSI = {
+    NEEDS_YOU: "31",
+    DONE: "32",
+    WORKING: "33",
+    BACKGROUND: "34",
+    IDLE: "2",
+    UNATTENDED: "2",
+}
 # Catppuccin's names in tmux
-TMUX_COLORS = {NEEDS_YOU: "@thm_red", DONE: "@thm_green", WORKING: "@thm_yellow"}
+TMUX_COLORS = {
+    NEEDS_YOU: "@thm_red",
+    DONE: "@thm_green",
+    WORKING: "@thm_yellow",
+    BACKGROUND: "@thm_blue",
+    UNATTENDED: "@thm_overlay_1",
+}
+
+# Commands that run until someone stops them, so nobody waits for them
+SERVER = re.compile(
+    r"\b(?:npm|pnpm|yarn|bun|deno|mise|make|just)\b[^;&|]*[\s:](?:dev|start|serve|preview|watch)\b"
+    r"|\b(?:next|nuxt|astro|wrangler|vercel|netlify)\s+dev\b"
+    r"|(?:^|[\s/])vite(?:\s+(?:dev|serve|preview|-\S+)\b.*)?\s*$"
+    r"|\bhttp\.server\b|\bhttp-server\b|\bstorybook\s+dev\b"
+    r"|\bdocker[ -]compose\b[^;&|]*\bup\b"
+    r"|\brunserver\b|\buvicorn\b|\bgunicorn\b|\bflask\b[^;&|]*\brun\b"
+    r"|\btail\b[^;&|]*\s-[a-zA-Z]*[fF]\b"
+    r"|\s--watch(?![-=\w])"
+)
 
 # `claude agents` takes a while, so it only runs again when a session file
 # changed or its last answer is this old
@@ -64,7 +102,8 @@ FRESH_USAGE_SECONDS = 60
 
 PANE_FORMAT = (
     "#{pane_pid}\t#{pane_id}\t#{session_name}:#{window_index}.#{pane_index}"
-    "\t#{&&:#{window_active},#{pane_active}}\t#{session_name}"
+    "\t#{&&:#{window_active},#{pane_active}}\t#{window_id}\t#{@claude_status}"
+    "\t#{@claude_unattended}\t#{session_name}"
 )
 
 
@@ -140,13 +179,40 @@ def fetch_panes() -> dict[int, dict]:
             focused.add(session)
     panes = {}
     for line in output("tmux", "list-panes", "-a", "-F", PANE_FORMAT).splitlines():
-        pid, pane, location, active, session = line.split("\t", 4)
+        pid, pane, location, active, window, mark, unattended, session = line.split(
+            "\t", 7
+        )
         panes[int(pid)] = {
             "pane": pane,
             "location": location,
             "visible": active == "1" and session in focused,
+            "window": window,
+            "mark": mark,
+            "unattended": unattended not in ("", "0", "off"),
         }
     return panes
+
+
+def mark_windows(panes: dict[int, dict], sessions: list[dict]) -> None:
+    """Sets @claude_status on the tmux windows with a session that waits for you,
+    for the dot in the window list."""
+    windows = {pane["pane"]: pane["window"] for pane in panes.values()}
+    wanted = {}
+    # The most urgent session comes first, and decides for its window
+    for session in sessions:
+        if session["pane"] in windows and session["status"] in (NEEDS_YOU, DONE):
+            wanted.setdefault(windows[session["pane"]], session["status"])
+    command = []
+    for window, mark in {p["window"]: p["mark"] for p in panes.values()}.items():
+        status = wanted.get(window, "")
+        if status == mark:
+            continue
+        change = ["-w", "-t", window, "@claude_status", status]
+        if not status:
+            change = ["-wu", "-t", window, "@claude_status"]
+        command += [";", "set-option", *change]
+    if command:
+        output("tmux", *command[1:])
 
 
 def fetch_parents() -> dict[int, int]:
@@ -176,6 +242,64 @@ def project_name(cwd: str) -> str:
     return Path(cwd.split("/.claude/worktrees/")[0]).name or cwd
 
 
+def worktree_name(cwd: str) -> str:
+    """The name of a worktree that Claude Code made, or nothing elsewhere."""
+    return cwd.partition("/.claude/worktrees/")[2].partition("/")[0]
+
+
+def background_file(session: str) -> Path:
+    return cache_dir() / "background" / f"{Path(session).name}.json"
+
+
+def awaited_work(tasks: list[dict]) -> list[str]:
+    """What a session with these background tasks waits for. A server never
+    finishes, so it isn't among them."""
+    awaited = []
+    for task in tasks:
+        command = task.get("command") or ""
+        if SERVER.search(command):
+            continue
+        what = one_line(task.get("description") or command)
+        awaited.append(f"{task.get('type') or 'task'}: {what}" if what else "a task")
+    return awaited
+
+
+def record_background(event: dict) -> None:
+    """Remembers what still runs when a turn ends, until the next turn. That one
+    has a UserPromptSubmit too when finished background work starts it."""
+    file = background_file(event["session_id"])
+    tasks = event.get("background_tasks") or []
+    if event.get("hook_event_name") != "Stop" or not tasks:
+        file.unlink(missing_ok=True)
+        return
+    file.parent.mkdir(parents=True, exist_ok=True)
+    temporary = file.with_suffix(f".{os.getpid()}.tmp")
+    temporary.write_text(json.dumps(awaited_work(tasks)))
+    temporary.replace(file)
+
+
+def hook() -> None:
+    try:
+        record_background(json.load(sys.stdin))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        # The session then counts as working, as without the hook
+        print(f"claude-sessions: {error}", file=sys.stderr)
+
+
+def background_work(session: str) -> list[str] | None:
+    """What the session waits for since its turn ended, or None during a turn."""
+    try:
+        return json.loads(background_file(session).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def work_reason(awaited: list[str]) -> str:
+    first = awaited[0] if len(awaited[0]) <= 60 else f"{awaited[0][:59]}…"
+    more = f" +{len(awaited) - 1}" if len(awaited) > 1 else ""
+    return f"waits for {first}{more}"
+
+
 def one_line(text: str) -> str:
     return " ".join(re.sub(r"[\x00-\x1f\x7f-\x9f]", " ", text).split())
 
@@ -193,6 +317,9 @@ def update(
     for agent in agents:
         key = agent.get("sessionId") or str(agent.get("pid"))
         raw = raw_status(agent)
+        awaited = background_work(key) if raw == WORKING else None
+        if awaited is not None:
+            raw = BACKGROUND if awaited else IDLE
         before = memory.get(key)
         pane = find_pane(agent.get("pid"), panes, parents)
         if before and before["raw"] == raw:
@@ -204,23 +331,38 @@ def update(
         if (pane and pane["visible"]) or (since and now - since > DONE_FOR):
             unseen = False
         remembered[key] = {"raw": raw, "since": since, "unseen": unseen}
+        status = DONE if raw == IDLE and unseen else raw
+        reason = one_line(agent.get("waitingFor") or "")
+        if raw == BACKGROUND:
+            reason = work_reason(awaited)
+        if pane and pane["unattended"] and status != NEEDS_YOU:
+            reason = reason or ("finished" if raw == IDLE else "working")
+            status = UNATTENDED
         cwd = agent.get("cwd") or ""
         sessions.append(
             {
                 "id": key,
-                "status": DONE if raw == IDLE and unseen else raw,
+                "status": status,
                 "title": one_line(agent.get("name") or "") or "(untitled)",
                 "project": one_line(project_name(cwd)),
-                "reason": one_line(agent.get("waitingFor") or ""),
+                "worktree": one_line(worktree_name(cwd)),
+                "reason": reason,
                 "since": since,
                 "pane": pane["pane"] if pane else None,
                 "location": pane["location"] if pane else None,
                 "desktop": None if pane else desktop_session(agent.get("pid")),
             }
         )
-    # Within a status, the one that got there last comes first
-    sessions.sort(key=lambda s: (STATUSES.index(s["status"]), -(s["since"] or 0)))
+    sessions.sort(key=urgency)
     return sessions, remembered
+
+
+def urgency(session: dict) -> tuple[int, float]:
+    """Of the sessions that wait for you, the one that has waited longest comes
+    first. Of the others, the one that changed last."""
+    since = session["since"] or 0
+    waits = session["status"] in (NEEDS_YOU, DONE)
+    return STATUSES.index(session["status"]), since if waits else -since
 
 
 def session_files_stamp() -> list:
@@ -256,9 +398,11 @@ def current_sessions() -> list[dict]:
             if agents is not None:
                 state.update(agents=agents, stamp=stamp, fetched=now)
         agents = state["agents"]
-        panes = fetch_panes() if agents else {}
-        parents = fetch_parents() if panes else {}
+        # Also without sessions, to take the marks off the windows
+        panes = fetch_panes()
+        parents = fetch_parents() if agents and panes else {}
         sessions, memory = update(agents, panes, parents, state["memory"], now)
+        mark_windows(panes, sessions)
         state.update(sessions=sessions, memory=memory, updated=now)
         temporary = state_file.with_suffix(".tmp")
         temporary.write_text(json.dumps(state))
@@ -464,11 +608,15 @@ def tmux_status(sessions: list[dict]) -> str:
 
 
 def row(session: dict, now: float, color: bool) -> str:
-    label = f"{LABELS[session['status']]:<9}"
+    label = f"{LABELS[session['status']]:<{LABEL_WIDTH}}"
     if color:
         label = f"\033[{ANSI[session['status']]}m{label}\033[0m"
     elsewhere = "desktop app" if session["desktop"] else "no tmux pane"
-    details = [session["project"], session["location"] or elsewhere]
+    project = session["project"]
+    # Sessions saved by an older version have no worktree
+    if session.get("worktree"):
+        project += f"/{session['worktree']}"
+    details = [project, session["location"] or elsewhere]
     if session["reason"]:
         details.append(session["reason"])
     text = f"{session['title']}  ({' · '.join(details)})"
@@ -480,14 +628,20 @@ def rows(sessions: list[dict], color: bool) -> str:
     return "".join(row(s, now, color) + "\n" for s in sessions)
 
 
-def picker_rows(sessions: list[dict]) -> str:
-    """Rows with the pane in a hidden first field."""
+def picker_rows(sessions: list[dict], here: str | None) -> str:
+    """Rows with the pane in a hidden first field, and a mark at the pane you
+    came from."""
     now = time.time()
-    return "".join(f"{s['pane'] or '-'}\t{row(s, now, True)}\n" for s in sessions)
+    return "".join(
+        f"{s['pane'] or '-'}\t{'▸' if here and s['pane'] == here else ' '} "
+        f"{row(s, now, True)}\n"
+        for s in sessions
+    )
 
 
 def pick(client: str | None) -> int:
     script = shlex.quote(str(Path(__file__).resolve()))
+    here = current_pane(client)
     fzf = subprocess.run(
         [
             "fzf",
@@ -498,11 +652,11 @@ def pick(client: str | None) -> int:
             "--with-nth=2..",
             "--prompt=Claude session> ",
             "--header=Enter: go to the session · Ctrl-R: refresh",
-            f"--bind=ctrl-r:reload({script} rows)",
+            f"--bind=ctrl-r:reload({script} rows {here or ''})",
             f"--preview={script} preview {{1}}",
             "--preview-window=down,60%,follow",
         ],
-        input=picker_rows(current_sessions()),
+        input=picker_rows(current_sessions(), here),
         stdout=subprocess.PIPE,
         text=True,
         check=False,
@@ -529,6 +683,19 @@ def current_client() -> str | None:
         activity, _, name = line.partition("\t")
         clients.append((int(activity), name))
     return max(clients)[1] if clients else None
+
+
+def current_pane(client: str | None) -> str | None:
+    """The pane a tmux client shows. A popup on top of it doesn't count."""
+    client = client or current_client()
+    # Not display-message -c, which gives the pane this runs in
+    for line in output(
+        "tmux", "list-clients", "-F", "#{pane_id}\t#{client_name}"
+    ).splitlines():
+        pane, _, name = line.partition("\t")
+        if name == client:
+            return pane
+    return None
 
 
 def go(pane: str, client: str | None) -> int:
@@ -621,11 +788,17 @@ def main() -> int:
         "watch", help="print JSON whenever something changes, until stdin closes"
     )
     commands.add_parser("usage", help="how much of the Claude plan is used, as JSON")
+    commands.add_parser(
+        "hook", help="remember what a session waits for, from a hook's event on stdin"
+    )
     # For the list and the preview of `pick`
-    commands.add_parser("rows")
+    commands.add_parser("rows").add_argument("here", nargs="?")
     commands.add_parser("preview").add_argument("pane")
     arguments = parser.parse_args()
 
+    if arguments.command == "hook":
+        hook()
+        return 0
     extend_path()
     if arguments.command == "pick":
         return pick(arguments.client)
@@ -642,7 +815,7 @@ def main() -> int:
     elif arguments.command == "tmux-status":
         print(tmux_status(current_sessions()))
     elif arguments.command == "rows":
-        sys.stdout.write(picker_rows(current_sessions()))
+        sys.stdout.write(picker_rows(current_sessions(), arguments.here))
     else:
         color = sys.stdout.isatty() and "NO_COLOR" not in os.environ
         listed = rows(current_sessions(), color)

@@ -19,7 +19,7 @@
       import React, { useState, useEffect } from 'https://esm.sh/react@18.3.1';
       import { createRoot } from 'https://esm.sh/react-dom@18.3.1/client';
       import * as zebar from 'https://esm.sh/zebar@3.3.1';
-      import { Claude } from './claude.js';
+      import { Claude, useClaude } from './claude.js';
       import { Info, Tooltip } from './tooltip.js';
       import { FocusedWindow, Workspaces } from './workspaces.js';
 
@@ -180,6 +180,7 @@
       // ───────────────────────── app ─────────────────────────
 
       function App() {
+        const claude = useClaude();
         const [o, setOutput] = useState(providers.outputMap);
         const [errors, setErrors] = useState(providers.errorMap);
         const [bt, refreshBt] = useBluetooth();
@@ -255,7 +256,7 @@
 
             {/* ═══════════ RIGHT ═══════════ */}
             <div className="right island">
-              <Claude wm={wm} />
+              <Claude wm={wm} data={claude} />
 
               {o.media?.currentSession && (
                 <>

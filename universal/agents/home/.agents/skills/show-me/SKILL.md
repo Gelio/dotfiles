@@ -2,9 +2,13 @@
 name: show-me
 description: Help the user understand the current topic visually with concise diagrams, code-shape sketches, and focused HTML artifacts.
 disable-model-invocation: true
+metadata:
+  credits: "Forked from show-me by Dex Horthy (Humanlayer), https://github.com/humanlayer/skills/tree/main/plugins/show-me/skills/show-me"
 ---
 
 Help the user understand the current topic of conversation visually. Skip the preamble and keep prose brief. Pick the smallest view that makes the key point clear.
+
+Mermaid renders on GitHub, in HTML pages and in most Markdown apps, but not in a terminal. Where it doesn't, use the text views: a call tree for a flow, a `diff` for a change.
 
 - Show logic or an algorithm as pseudocode:
 
@@ -55,6 +59,32 @@ sequenceDiagram
     UI->>Daemon: send expanded prompt
     Daemon-->>UI: stream result
 ```
+
+- Show a change in who calls whom, or in what order, as **one** sequence diagram of before and after: the shared calls once, `alt before` / `else after` where they differ, and a note on the step that goes wrong. Keep it to six participants and a dozen arrows:
+
+```mermaid
+sequenceDiagram
+    participant UI
+    participant API
+    participant Queue
+    UI->>API: save order
+    alt before
+        API->>Queue: publish
+        Note over API,Queue: the worker reads an order that isn't saved yet
+        API->>API: commit
+    else after
+        API->>API: commit
+        API->>Queue: publish
+    end
+    API-->>UI: saved
+```
+
+- Show a comparison of values as a Markdown table. Code blocks are for quoted code and output, and scroll sideways on GitHub:
+
+| Requests | Before | After  |
+| -------- | ------ | ------ |
+| p50      | 120 ms | 80 ms  |
+| p99      | 2.1 s  | 310 ms |
 
 - Use `diff` when the point is what changes and the surrounding shape already exists. Match the diff shape to the topic.
 
