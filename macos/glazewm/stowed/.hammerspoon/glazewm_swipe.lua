@@ -138,8 +138,16 @@ function M.start()
 		for _, arg in ipairs(args) do
 			table.insert(task_args, arg)
 		end
+		-- GlazeWM moves the cursor to the window it focuses, before it answers.
+		-- A swipe isn't a reason to, so this puts the cursor back. A swipe during
+		-- that would take the jumped position for the cursor's own.
+		if M.task and M.task:isRunning() then
+			return
+		end
+		local cursor = hs.mouse.absolutePosition()
 		-- Kept in M until it exits, so it isn't garbage collected while running.
 		M.task = hs.task.new(path, function(code, _, stderr)
+			hs.mouse.absolutePosition(cursor)
 			if code ~= 0 then
 				log.ef("glazewm %s failed (exit %d): %s", table.concat(args, " "), code, stderr)
 			end

@@ -11,7 +11,8 @@ cd macos/glazewm && ./install.sh  # installs them, links GlazeWM's and Zebar's c
 
 Zebar uses the Windows bar's theme, but shows only workspaces, the focused
 window, the tiling direction and the Claude Code sessions; the macOS menu bar
-keeps the clock, battery and the rest. `install.sh` moves aside Zebar's own
+keeps the clock, battery and the rest. One machine can add
+[widgets of its own](../../windows/config/.glzr/zebar/sakyasumedh.aurora@1.0.0-modified/README.md#widgets-of-one-machine). `install.sh` moves aside Zebar's own
 `settings.json` the first time, to `~/.glzr/zebar/settings.json.bak`.
 
 The bar sits one level below normal windows (`zOrder: "bottom_most"` on the
@@ -24,6 +25,18 @@ shorter menu bar this leaves a small gap above the bar.
 Then open GlazeWM and grant it Accessibility (on macOS 27: Privacy & Security →
 Device Control and Data Access). If it then manages no windows, turn that toggle
 off and on again.
+
+## Cursor
+
+The cursor moves to the window that gets the focus (`cursor_jump` on
+`window_focus`), so the next scroll or click lands there. A switch that starts
+with the mouse or the trackpad leaves it in place: GlazeWM 3.10 can't skip the
+jump for one command, but it moves the cursor before it answers, so the bar runs
+its commands through `glazewm-keep-cursor`, which puts the cursor back. The swipe
+does the same itself. The cursor shows at the window's center for a moment.
+
+Rerun `install.sh` after pulling this, to link the helper. Until then a click in
+the bar works, but moves the cursor.
 
 ## Trackpad swipe
 
