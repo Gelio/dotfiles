@@ -320,6 +320,24 @@ if [ "$1" = list-clients ]; then printf '5\\told\\n9\\tnew\\n'; fi""",
         self.assertIn("switch-client -c new -t %3", calls)
         self.assertRegex(calls, "run-shell -b tmux display-popup -c new .*--client new")
 
+    def test_removes_marks_without_sessions_or_a_cache(self):
+        self.answer.write_text("[]")
+        pane = "1\\t%1\\tmain:0.0\\t1\\t@1\\tdone\\tmain\\n"
+        self.command(
+            "tmux",
+            f"""echo "$*" >> {self.home}/tmux
+if [ "$1" = list-panes ]; then printf '{pane.replace("%", "%%")}'; fi""",
+        )
+        self.run_script("tmux-status")
+        calls = (self.home / "tmux").read_text()
+        self.assertIn("set-option -wu -t @1 @claude_status", calls)
+
+    def test_finds_the_pane_of_a_named_client(self):
+        clients = "%1\told\n%2\tnew\n"
+        with unittest.mock.patch.object(sessions, "output", return_value=clients):
+            self.assertEqual(sessions.current_pane("new"), "%2")
+            self.assertIsNone(sessions.current_pane("gone"))
+
     def test_marks_the_windows_that_wait(self):
         def window(name, pane, mark=""):
             return {"pane": pane, "window": name, "mark": mark}
@@ -338,14 +356,14 @@ if [ "$1" = list-clients ]; then printf '5\\told\\n9\\tnew\\n'; fi""",
             {"pane": None, "status": "done"},
         ]
         with unittest.mock.patch.object(sessions, "output") as output:
-            self.assertTrue(sessions.mark_windows(panes, listed))
+            sessions.mark_windows(panes, listed)
             set_mark = "set-option -w -t @1 @claude_status needs-you"
             remove_mark = "set-option -wu -t @3 @claude_status"
             self.assertEqual(
                 " ".join(output.call_args.args), f"tmux {set_mark} ; {remove_mark}"
             )
             output.reset_mock()
-            self.assertFalse(sessions.mark_windows({5: window("@4", "%5")}, []))
+            sessions.mark_windows({5: window("@4", "%5")}, [])
             output.assert_not_called()
 
     def test_no_sessions(self):

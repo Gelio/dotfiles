@@ -152,9 +152,9 @@ def fetch_panes() -> dict[int, dict]:
     return panes
 
 
-def mark_windows(panes: dict[int, dict], sessions: list[dict]) -> bool:
+def mark_windows(panes: dict[int, dict], sessions: list[dict]) -> None:
     """Sets @claude_status on the tmux windows with a session that waits for you,
-    for the dot in the window list. Says whether any window has it."""
+    for the dot in the window list."""
     windows = {pane["pane"]: pane["window"] for pane in panes.values()}
     wanted = {}
     # The most urgent session comes first, and decides for its window
@@ -172,7 +172,6 @@ def mark_windows(panes: dict[int, dict], sessions: list[dict]) -> bool:
         command += [";", "set-option", *change]
     if command:
         output("tmux", *command[1:])
-    return bool(wanted)
 
 
 def fetch_parents() -> dict[int, int]:
@@ -288,12 +287,12 @@ def current_sessions() -> list[dict]:
             if agents is not None:
                 state.update(agents=agents, stamp=stamp, fetched=now)
         agents = state["agents"]
-        # Without sessions, only to take the marks off the windows
-        panes = fetch_panes() if agents or state.get("marked") else {}
-        parents = fetch_parents() if panes else {}
+        # Also without sessions, to take the marks off the windows
+        panes = fetch_panes()
+        parents = fetch_parents() if agents and panes else {}
         sessions, memory = update(agents, panes, parents, state["memory"], now)
-        marked = mark_windows(panes, sessions)
-        state.update(sessions=sessions, memory=memory, updated=now, marked=marked)
+        mark_windows(panes, sessions)
+        state.update(sessions=sessions, memory=memory, updated=now)
         temporary = state_file.with_suffix(".tmp")
         temporary.write_text(json.dumps(state))
         temporary.replace(state_file)
@@ -578,10 +577,14 @@ def current_client() -> str | None:
 def current_pane(client: str | None) -> str | None:
     """The pane a tmux client shows. A popup on top of it doesn't count."""
     client = client or current_client()
-    if not client:
-        return None
-    pane = output("tmux", "display-message", "-p", "-c", client, "#{pane_id}").strip()
-    return pane if re.fullmatch(r"%\d+", pane) else None
+    # Not display-message -c, which gives the pane this runs in
+    for line in output(
+        "tmux", "list-clients", "-F", "#{pane_id}\t#{client_name}"
+    ).splitlines():
+        pane, _, name = line.partition("\t")
+        if name == client:
+            return pane
+    return None
 
 
 def go(pane: str, client: str | None) -> int:
