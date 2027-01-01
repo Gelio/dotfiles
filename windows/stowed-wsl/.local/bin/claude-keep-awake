@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Keeps Windows awake while Claude Code works in WSL.
+"""Keeps Windows awake while Claude Code or Codex works in WSL.
 
-Claude Code's hooks run `claude-keep-awake hook` with the event on stdin. Each
+Their hooks run `claude-keep-awake hook` with the event on stdin. Each
 working session holds a lease, a file in the state directory. While any lease
 is valid, one background `watch` process stops Windows from going to sleep. The
 screen can still turn off, and closing the lid still follows the power plan.
@@ -24,6 +24,9 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
+
+# Process names of the agents whose hooks run this
+AGENTS = ("claude", "codex")
 
 HOUR = 3600
 # A turn has no events of its own while a long command runs, so its lease only
@@ -92,11 +95,11 @@ def process_start(pid: int) -> str | None:
     return stat.rpartition(")")[2].split()[19]
 
 
-def claude_pid() -> int | None:
+def agent_pid() -> int | None:
     pid = os.getppid()
     while pid > 1:
         try:
-            if Path(f"/proc/{pid}/comm").read_text().strip() == "claude":
+            if Path(f"/proc/{pid}/comm").read_text().strip() in AGENTS:
                 return pid
             stat = Path(f"/proc/{pid}/stat").read_text()
         except OSError:
@@ -341,7 +344,7 @@ def watch() -> None:
 def hook() -> None:
     event = json.load(sys.stdin)
     directory = state_dir()
-    if not record(event, directory, time.time(), claude_pid()):
+    if not record(event, directory, time.time(), agent_pid()):
         return
     if (directory / "off").exists() or is_watching(directory):
         return

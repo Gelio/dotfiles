@@ -70,13 +70,14 @@ label for this machine, from `~/.config/dotfiles/local/device-relay.json`:
 
 ## Layout
 
-| Source                        | Installed as                                                                                                                       |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `home/.agents/skills/<name>/` | `~/.agents/skills/<name>/` (Codex reads this directly)                                                                             |
-| `home/.claude/skills/<name>`  | `~/.claude/skills/<name>`, a link to the shared skill                                                                              |
-| `mods/<name>/`                | Claude Code mods, loaded through a link in `home/.claude/skills/`. See [Claude Code mods](#claude-code-mods)                       |
-| `vendored-skills.json`        | Upstream repo, folder and pinned commit of each vendored skill                                                                     |
-| `personal/`                   | Linked into `~` only with the `personal` group: instructions for a personal Claude subscription, such as reading plan usage limits |
+| Source                        | Installed as                                                                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `home/.agents/skills/<name>/` | `~/.agents/skills/<name>/` (Codex reads this directly)                                                                                                                                |
+| `home/.claude/skills/<name>`  | `~/.claude/skills/<name>`, a link to the shared skill                                                                                                                                 |
+| `home/.agents/AGENTS.md`      | Instructions for every repo, linked as `~/.codex/AGENTS.md` and `~/.claude/rules/shared.md`. What only Claude Code needs, such as its sandbox's quirks, goes in `home/.claude/rules/` |
+| `mods/<name>/`                | Claude Code mods, loaded through a link in `home/.claude/skills/`. See [Claude Code mods](#claude-code-mods)                                                                          |
+| `vendored-skills.json`        | Upstream repo, folder and pinned commit of each vendored skill                                                                                                                        |
+| `personal/`                   | Linked into `~` only with the `personal` group: instructions for a personal Claude subscription, such as reading plan usage limits                                                    |
 
 Edit authored skills under `home/.agents/skills/`.
 
@@ -111,10 +112,10 @@ Check a mod with `claude plugin validate <folder>` and
 
 ## `node_modules` in worktrees
 
-`claude-link-node-modules` runs when a Claude session starts. In a new worktree
+`claude-link-node-modules` runs when a Claude Code or Codex session starts. In a new worktree
 without `node_modules`, it links the main checkout's, but only when the lockfiles
 of both are the same. It skips workspaces, whose `node_modules` point at the main
-checkout's packages, and tells Claude to replace the link with a real install
+checkout's packages, and tells the agent to replace the link with a real install
 before changing dependencies. Claude Code's own `worktree.symlinkDirectories`
 can't compare lockfiles, and the desktop app ignores it.
 

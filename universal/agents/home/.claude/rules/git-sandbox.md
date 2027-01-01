@@ -1,4 +1,4 @@
-# git with SSH under the sandbox
+# git under the sandbox
 
 - The sandbox hides `~/.ssh`. The remotes use SSH and every commit is
   SSH-signed, so sandboxed git fails with `Permission denied (publickey)` or
@@ -11,3 +11,8 @@
   `git commit -F <file>`.
 - On either error, rerun the command that way. Keep signing on and keep
   `~/.ssh` hidden: sandboxed commands being unable to read the key is intended.
+- The sandbox blocks writes to `.git/config`.
+  `git branch --set-upstream-to`, `git branch -u` and `git-branch-merged -d` are
+  excluded from it, also only as a plain command. `git branch -d` runs
+  sandboxed, so it deletes the ref but leaves the branch's section in
+  `.git/config`.

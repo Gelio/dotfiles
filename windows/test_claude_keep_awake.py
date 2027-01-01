@@ -95,6 +95,22 @@ class LeaseTest(unittest.TestCase):
         )
         self.assertFalse(self.awake())
 
+    def test_finds_the_agent_above_the_hook(self):
+        # pid: (name, parent)
+        for agent in ("claude", "codex"):
+            tree = {30: ("sh", 20), 20: (agent, 10), 10: ("zsh", 1)}
+
+            def read_text(path, tree=tree):
+                name, parent = tree[int(path.parent.name)]
+                return f"{name}\n" if path.name == "comm" else f"0 ({name}) S {parent}"
+
+            with (
+                self.subTest(agent=agent),
+                mock.patch.object(keep_awake.os, "getppid", return_value=30),
+                mock.patch.object(Path, "read_text", read_text),
+            ):
+                self.assertEqual(keep_awake.agent_pid(), 20)
+
     def test_status_lists_leases_without_removing_any(self):
         self.send("UserPromptSubmit", session="a", cwd="/x/app")
         self.send("StopFailure", session="b", error="rate_limit")

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# SessionStart hook for Claude Code: in a git worktree without node_modules,
+# SessionStart hook for Claude Code and Codex: in a git worktree without node_modules,
 # link the main checkout's, if both have the same lockfile. What it prints
-# becomes context for Claude. It never fails, so it can't get in the way of a
+# becomes context for the agent. It never fails, so it can't get in the way of a
 # session.
 set -uo pipefail
 
