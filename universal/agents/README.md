@@ -68,6 +68,13 @@ label for this machine, from `~/.config/dotfiles/local/device-relay.json`:
 { "repo": "<owner>/<name>", "source_label": "from:desktop" }
 ```
 
+The `harden` skill logs what it hardened in the file that
+`~/.config/dotfiles/local/harden.json` names. Without it, there is no log:
+
+```json
+{ "log": "~/notes/hardenings.md" }
+```
+
 ## Layout
 
 | Source                        | Installed as                                                                                                                       |
@@ -84,11 +91,11 @@ Edit authored skills under `home/.agents/skills/`.
 
 `ctrl+x ?` lists the mappings that mods add:
 
-| Mod               | Mappings                                                                                                                                                                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mappings`        | `ctrl+x ?` opens and closes that list. `ctrl+x l` goes to the open pane and `ctrl+x h` back to the prompt. The list's header is highlighted while it has the keyboard                                                                                         |
-| `quote-selection` | `ctrl+x q` quotes the selected transcript text in the prompt                                                                                                                                                                                                  |
-| `transcript-nav`  | `ctrl+x k` and `ctrl+x j` jump to your previous and next prompt. While scrolled back, the prompt's top border shows the position, such as `~412/1830 23%, 1418 lines below`. A `~` means that some rows have not been drawn yet, so their lines are estimates |
+| Mod               | Mappings                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mappings`        | `ctrl+x ?` opens and closes that list. `ctrl+x l` goes to the open pane and `ctrl+x h` back to the prompt. The list's header is highlighted while it has the keyboard                                                                                                                                                                                                                                                                                                                                            |
+| `quote-selection` | `ctrl+x q` quotes the selected transcript text in the prompt, or the clipboard when nothing is selected. The first line says which of the two it was                                                                                                                                                                                                                                                                                                                                                             |
+| `transcript-nav`  | `ctrl+x k` and `ctrl+x j` jump to your previous and next prompt, `ctrl+x e` and `ctrl+x f` to the earlier and following message, Claude's included. `ctrl+x t` goes back to where the last jump started, `ctrl+x i` forward again. While scrolled back, the prompt's top border shows the position, such as `~412/1830 23%, 1418 lines below`. A `~` means that some rows have not been drawn yet, so their lines are estimates. Once more arrives below, it says that instead: `12 new below: 8 reply, 4 tools` |
 
 A new mod gets its mappings into the list in one of two ways:
 
@@ -104,7 +111,8 @@ A new mod gets its mappings into the list in one of two ways:
   ```
 
   Claude Code passes `ctrl+x` with a letter to mods, except the letters `a`, `d`,
-  `h`, `m`, `o`, `p`, `r` and `y` (as of 2.1.358).
+  `b`, `h`, `m`, `o`, `p`, `r`, `x` and `y` (as of 2.1.358), punctuation, and the
+  letters that `keybindings.json` binds in any context.
 
 `keybindings.json` also binds some of Claude Code's own actions: undo on
 `ctrl+x u`, moving between panes, and scrolling the transcript. They are in the
