@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+import unittest.mock
 from pathlib import Path
 from unittest import mock
 
@@ -109,6 +110,21 @@ class UpdateTest(unittest.TestCase):
     def test_worktrees_belong_to_their_repo(self):
         cwd = "/home/me/dotfiles/.claude/worktrees/new-thing"
         self.assertEqual(sessions.project_name(cwd), "dotfiles")
+        self.assertEqual(sessions.worktree_name(cwd + "/src"), "new-thing")
+        self.assertEqual(sessions.worktree_name("/home/me/dotfiles"), "")
+        self.assertIn("(dotfiles/new-thing ·", self.row(cwd))
+        self.assertIn("(dotfiles ·", self.row("/home/me/dotfiles"))
+
+    def row(self, cwd):
+        session = self.update(agent("a", "busy", cwd=cwd))[0]
+        return sessions.row(session, 1000, False)
+
+    def test_picker_marks_the_pane_you_came_from(self):
+        listed = self.update(agent("a", "busy", pid=5), panes={5: pane()})
+        self.assertTrue(sessions.picker_rows(listed, "%1").startswith("%1\t▸ "))
+        self.assertTrue(sessions.picker_rows(listed, "%2").startswith("%1\t  "))
+        without_pane = self.update(agent("b", "busy"))
+        self.assertTrue(sessions.picker_rows(without_pane, None).startswith("-\t  "))
 
     def test_control_characters_cannot_break_a_row(self):
         session = self.update(agent("a", "busy", name="one\ttwo\n\x1b[31mthree"))[0]
@@ -303,6 +319,34 @@ if [ "$1" = list-clients ]; then printf '5\\told\\n9\\tnew\\n'; fi""",
         calls = (self.home / "tmux").read_text()
         self.assertIn("switch-client -c new -t %3", calls)
         self.assertRegex(calls, "run-shell -b tmux display-popup -c new .*--client new")
+
+    def test_marks_the_windows_that_wait(self):
+        def window(name, pane, mark=""):
+            return {"pane": pane, "window": name, "mark": mark}
+
+        panes = {
+            1: window("@1", "%1"),
+            2: window("@1", "%2"),
+            3: window("@2", "%3", "done"),
+            4: window("@3", "%4", "done"),
+        }
+        listed = [
+            {"pane": "%2", "status": "needs-you"},
+            {"pane": "%1", "status": "done"},
+            {"pane": "%3", "status": "done"},
+            {"pane": "%4", "status": "idle"},
+            {"pane": None, "status": "done"},
+        ]
+        with unittest.mock.patch.object(sessions, "output") as output:
+            self.assertTrue(sessions.mark_windows(panes, listed))
+            set_mark = "set-option -w -t @1 @claude_status needs-you"
+            remove_mark = "set-option -wu -t @3 @claude_status"
+            self.assertEqual(
+                " ".join(output.call_args.args), f"tmux {set_mark} ; {remove_mark}"
+            )
+            output.reset_mock()
+            self.assertFalse(sessions.mark_windows({5: window("@4", "%5")}, []))
+            output.assert_not_called()
 
     def test_no_sessions(self):
         self.answer.write_text("[]")

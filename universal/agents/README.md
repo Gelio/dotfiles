@@ -106,6 +106,11 @@ A new mod gets its mappings into the list in one of two ways:
   Claude Code passes `ctrl+x` with a letter to mods, except the letters `a`, `d`,
   `h`, `m`, `o`, `p`, `r` and `y` (as of 2.1.358).
 
+`keybindings.json` also binds some of Claude Code's own actions: undo on
+`ctrl+x u`, moving between panes, and scrolling the transcript. They are in the
+list because `ACTIONS` in `mods/mappings/hooks/list.ts` describes them, so add a
+new one there too. `ctrl+l` does nothing, so that it can't clear a draft.
+
 Check a mod with `claude plugin validate <folder>` and
 `claude plugin test <folder>`.
 
@@ -135,8 +140,11 @@ or it gets a new prompt. Desktop app sessions have no pane, so only a prompt
 counts for them. After a day, done becomes idle. Cloud sessions aren't listed.
 
 - `prefix a` in tmux opens a picker, `claude-sessions pick`, that goes to the
-  chosen session's pane.
+  chosen session's pane. `▸` marks the session you came from, and one in a
+  worktree shows as `repository/worktree`.
 - tmux's status bar shows the counts, without idle sessions and zeros.
+- A window in tmux's window list has a red dot while one of its sessions needs you,
+  and a green one while one is done.
 - `claude-sessions popup` opens that picker, and `claude-sessions go PANE` shows a
   pane, in the tmux client you used last. Clicks in Zebar use them.
 - `claude-sessions watch` prints a line of JSON whenever something changes, until
