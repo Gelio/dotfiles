@@ -138,6 +138,43 @@ return {
 		end,
 	},
 	{
+		"CoreyKaylor/diffbandit.nvim",
+		cmd = "DiffBandit",
+		init = function()
+			-- The headers, line numbers and connectors are windows of their own, without
+			-- a name or filetype. This gives them one that lualine skips (see
+			-- statusline.lua). Otherwise each shows a "[No Name]" status line
+			vim.api.nvim_create_autocmd("User", {
+				group = vim.api.nvim_create_augroup("DiffBanditHelpers", { clear = true }),
+				pattern = { "DiffBanditSessionOpen", "DiffBanditFileChanged" },
+				callback = function()
+					for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+						local buf = vim.api.nvim_win_get_buf(win)
+						if
+							vim.w[win].diffbandit_window
+							and vim.bo[buf].buftype == "nofile"
+							and vim.bo[buf].filetype == ""
+							and vim.api.nvim_buf_get_name(buf) == ""
+						then
+							vim.bo[buf].filetype = "diffbandit-helper"
+						end
+					end
+				end,
+			})
+		end,
+		opts = {
+			ui = {
+				-- WezTerm answers the plugin's check for Kitty graphics, but can't show
+				-- the Unicode placeholders it draws them with, so "auto" breaks there
+				connector_renderer = "cells",
+				-- WezTerm draws these wedges itself, to fill the cell. The default ones
+				-- aren't in JetBrains Mono, so each system would pick another font
+				cell_wedges = true,
+				status = { icons = "nerd" },
+			},
+		},
+	},
+	{
 		"https://forge.barrettruth.com/barrettruth/diffs.nvim",
 		init = function()
 			vim.g.diffs = {
