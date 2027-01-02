@@ -57,6 +57,7 @@ return {
 			return {
 				options = {
 					globalstatus = global_status,
+					disabled_filetypes = { statusline = { "diffbandit-helper" } },
 				},
 				sections = {
 					lualine_a = { "mode" },

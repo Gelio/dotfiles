@@ -13,6 +13,7 @@
   "conform.nvim": { "branch": "master", "commit": "d016443b1275c990cb7b278777e1129ee403191f" },
   "crates.nvim": { "branch": "main", "commit": "3bd4d3b3f12b9bc63fe9863f10551d168f7109ff" },
   "dial.nvim": { "branch": "master", "commit": "f2634758455cfa52a8acea6f142dcd6271a1bf57" },
+  "diffbandit.nvim": { "branch": "main", "commit": "a16aac5ce5431d9fcf1a28c6cc9338a61473f0f1" },
   "diffs.nvim": { "branch": "main", "commit": "ab50de2f858030b8b4fc68870db79cd5c45f5a05" },
   "fidget.nvim": { "branch": "main", "commit": "9e0201673e08e997e7cf52afca5565c70bd117f3" },
   "firenvim": { "branch": "master", "commit": "5b3922f6135932acd4385315cd2b7af5381b0df8" },
